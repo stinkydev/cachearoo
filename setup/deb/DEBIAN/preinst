@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+# Packages up to 1.0.15 had a postrm that deleted /opt/cachearoo, /var/lib/cachearoo and
+# /var/log/cachearoo whatever it was called for, and dpkg runs the old package's postrm during
+# an upgrade, after unpacking the new files: an upgrade lost the data and the new program.
+# Before that runs, replace that installed postrm with one that does nothing, and keep hard links
+# to the data, which postinst puts back if it is gone anyway and drops otherwise.
+if [ "$1" = "upgrade" ]; then
+    OLD_POSTRM=/var/lib/dpkg/info/cachearoo.postrm
+    if [ -f "$OLD_POSTRM" ] && grep -q 'rm -rf /var/lib/cachearoo' "$OLD_POSTRM" && ! grep -q 'purge)' "$OLD_POSTRM"; then
+        printf '#!/bin/sh\n# replaced by a later cachearoo preinst: the original deleted the data on an upgrade\nexit 0\n' > "$OLD_POSTRM"
+        chmod 0755 "$OLD_POSTRM"
+    fi
+    if [ -d /var/lib/cachearoo ]; then
+        rm -rf /var/lib/cachearoo.pre-upgrade
+        cp -al /var/lib/cachearoo /var/lib/cachearoo.pre-upgrade
+    fi
+fi
+exit 0

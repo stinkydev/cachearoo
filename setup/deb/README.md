@@ -69,17 +69,29 @@ sudo systemctl restart cachearoo
 - Automatic user creation and permissions setup
 - Log rotation and management
 
+## Upgrading
+
+Install the newer package over the installed one:
+
+```bash
+sudo apt install ./cachearoo_<version>_amd64.deb
+```
+
+An upgrade keeps the data in `/var/lib/cachearoo` and the logs, and starts the service again
+if it was running.
+
+Packages up to 1.0.15 deleted `/opt/cachearoo`, `/var/lib/cachearoo` and `/var/log/cachearoo`
+whenever their removal script ran, an upgrade included. A newer package disarms that script
+before it runs and keeps hard links to the data, so upgrading from 1.0.15 or older keeps the data
+too. Should the old script run anyway, the data is put back and the upgrade stops with a message
+to install the package again, which then completes it.
+
 ## Uninstallation
 
 ```bash
-sudo dpkg -r cachearoo
+sudo dpkg -r cachearoo       # removes the program; keeps the data and the cachearoo user
+sudo dpkg --purge cachearoo  # also deletes /var/lib/cachearoo, /var/log/cachearoo and the user
 ```
-
-This will:
-- Stop and disable the service
-- Remove the application files
-- Remove the `cachearoo` user
-- Clean up log directories
 
 ## Security Features
 

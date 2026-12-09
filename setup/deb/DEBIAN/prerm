@@ -1,7 +1,19 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
-# Stop and disable the service
-systemctl stop cachearoo.service || true
-systemctl disable cachearoo.service || true
-systemctl daemon-reload
+if [ -d /run/systemd/system ]; then
+    case "$1" in
+        upgrade)
+            # stopped while its files are replaced; postinst starts it again if it was running
+            if systemctl is-active --quiet cachearoo.service; then
+                touch /run/cachearoo.restart-after-upgrade
+            fi
+            systemctl stop cachearoo.service || true
+            ;;
+        remove|deconfigure)
+            systemctl stop cachearoo.service || true
+            systemctl disable cachearoo.service || true
+            ;;
+    esac
+fi
+exit 0

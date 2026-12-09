@@ -1,25 +1,50 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
-# Create cachearoo user if it doesn't exist
-if ! getent passwd cachearoo > /dev/null; then
-    useradd --system --no-create-home --shell /usr/sbin/nologin cachearoo
+if [ "$1" = "configure" ]; then
+    # Create cachearoo user if it doesn't exist
+    if ! getent passwd cachearoo > /dev/null; then
+        useradd --system --no-create-home --shell /usr/sbin/nologin cachearoo
+    fi
+
+    # The data, kept by preinst for an upgrade: put back if it is gone, dropped otherwise
+    if [ -d /var/lib/cachearoo.pre-upgrade ]; then
+        if [ -e /var/lib/cachearoo ]; then
+            rm -rf /var/lib/cachearoo.pre-upgrade
+        else
+            mv /var/lib/cachearoo.pre-upgrade /var/lib/cachearoo
+            echo "Cachearoo: /var/lib/cachearoo was restored after the old package's removal script deleted it."
+        fi
+    fi
+    if [ ! -x /opt/cachearoo/node ]; then
+        echo "Cachearoo: the program files are missing, as an old package's removal script deletes them." >&2
+        echo "Install the package again: sudo apt install --reinstall ./cachearoo_<version>_amd64.deb (the data is kept)." >&2
+        exit 1
+    fi
+
+    # Create data and log directories
+    mkdir -p /var/lib/cachearoo/buckets
+    mkdir -p /var/log/cachearoo
+
+    # Set ownership
+    chown -R cachearoo:cachearoo /opt/cachearoo
+    chown -R cachearoo:cachearoo /var/lib/cachearoo
+    chown -R cachearoo:cachearoo /var/log/cachearoo
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable cachearoo.service
+        # an upgrade starts it again: prerm stopped it, and packages up to 1.0.15 stopped it always
+        if [ -e /run/cachearoo.restart-after-upgrade ] || { [ -n "$2" ] && dpkg --compare-versions "$2" le 1.0.15; }; then
+            rm -f /run/cachearoo.restart-after-upgrade
+            systemctl start cachearoo.service
+        fi
+    fi
+
+    if [ -z "$2" ]; then
+        echo "Cachearoo has been installed successfully."
+        echo "You can start the service with: sudo systemctl start cachearoo"
+        echo "The service will be accessible on http://localhost:4300"
+    fi
 fi
-
-# Create application, data, and log directories
-mkdir -p /opt/cachearoo
-mkdir -p /var/lib/cachearoo/buckets
-mkdir -p /var/log/cachearoo
-
-# Set ownership
-chown -R cachearoo:cachearoo /opt/cachearoo
-chown -R cachearoo:cachearoo /var/lib/cachearoo
-chown -R cachearoo:cachearoo /var/log/cachearoo
-
-# Reload systemd and enable the service
-systemctl daemon-reload
-systemctl enable cachearoo.service
-
-echo "Cachearoo has been installed successfully."
-echo "You can start the service with: sudo systemctl start cachearoo"
-echo "The service will be accessible on http://localhost:4300"
+exit 0

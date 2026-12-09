@@ -1,14 +1,20 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
-# Remove the cachearoo user if it exists
-if getent passwd cachearoo > /dev/null; then
-    userdel cachearoo || true
-fi
-
-# Clean up any remaining files
-rm -rf /opt/cachearoo
-rm -rf /var/lib/cachearoo
-rm -rf /var/log/cachearoo
-
-echo "Cachearoo has been completely removed."
+# The data stays unless the package is purged: an upgrade and a plain remove keep it.
+case "$1" in
+    remove)
+        # what the program left in its folder
+        rm -rf /opt/cachearoo
+        if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+        echo "Cachearoo has been removed. Its data is in /var/lib/cachearoo; dpkg --purge cachearoo deletes it."
+        ;;
+    purge)
+        rm -rf /opt/cachearoo /var/lib/cachearoo /var/log/cachearoo
+        if getent passwd cachearoo > /dev/null; then
+            userdel cachearoo || true
+        fi
+        echo "Cachearoo has been completely removed."
+        ;;
+esac
+exit 0
