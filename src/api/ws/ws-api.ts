@@ -377,10 +377,9 @@ export class WSAPI {
       originConnection: any, timestamp: string, originRequestId?: string) {
 
     const base: IBroadcastObject = { bucket, key, timestamp, originRequestId };
-    if (originConnection) {
-      // Connections have never had a clientId property, so this stays unset;
-      // kept so the message shape does not change.
-      base.clientId = originConnection.clientId;
+    // the id the writing client connected with (?id=...), if it gave one
+    if (originConnection && originConnection.info) {
+      base.clientId = originConnection.info.clientId;
     }
     if (isDeleted) {
       base.isDeleted = true;

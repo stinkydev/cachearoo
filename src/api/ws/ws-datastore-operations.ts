@@ -130,7 +130,7 @@ export class WSAPIDataStoreOperations {
   }
 
   private async processPatch(req) {
-    return await this.ds.patch(req.bucket, req.key, req.patch, req.connection, null, req.removeDataFromReply);
+    return await this.ds.patch(req.bucket, req.key, req.patch, req.connection, req.id, req.removeDataFromReply);
   }
 
   private async processRead(req) {
