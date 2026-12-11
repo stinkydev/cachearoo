@@ -15,9 +15,11 @@ import VirtualPaths from './components/virtual-paths';
 import TopMenu from './components/top-menu';
 
 function KeyListContainer() {
+  // useParams already decodes the bucket name; decoding it again broke names
+  // with a '%' in them (e.g. '100%' threw, '50%25' opened '50%').
   const { id } = useParams();
   return (
-    <KeyList id={decodeURIComponent(id)} />
+    <KeyList id={id} />
   );
 }
 
