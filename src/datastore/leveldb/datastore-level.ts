@@ -26,7 +26,7 @@ export class DataStoreLevel implements IDataStore {
 
   public async read(bucket: IBucket, key: string): Promise<IDataStoreObject> {
     const val = JSON.parse(await bucket.db.get(key));
-    return { value: val.content, timestamp: val.timestamp };
+    return { value: val.content, timestamp: val.timestamp, expire: val.expire };
   }
 
   public async readBucketMetadata(bucket: IBucket, filter: string): Promise<any[]> {
