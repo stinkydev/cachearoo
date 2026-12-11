@@ -3,9 +3,8 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import '../css/cachearoo.admin.css';
 
 import {
-  Route, Routes,
-} from 'react-router-dom';
-import { HashRouter, useParams } from 'react-router-dom';
+  HashRouter, Route, Routes, useParams,
+} from 'react-router';
 
 import { Cachearoo } from 'cachearoo';
 

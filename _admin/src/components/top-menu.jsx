@@ -1,6 +1,6 @@
 import React from 'react';
 import { Nav, Navbar } from 'react-bootstrap';
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import PropTypes from 'prop-types';
 
 export default class TopMenu extends React.PureComponent {
