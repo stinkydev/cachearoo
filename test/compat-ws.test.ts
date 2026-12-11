@@ -2,6 +2,8 @@
 // a real server. They pin down the messages clients see today.
 import { expect } from 'chai';
 import * as http from 'http';
+import * as net from 'net';
+import * as crypto from 'crypto';
 import WebSocket = require('ws');
 import { api, raw, startServer, waitFor, deviceId, TestClient, API_KEY } from './helpers/server';
 
@@ -17,6 +19,83 @@ function binaryEvent(bucket: string, key: string, apiKey: string, size = 200): B
   buf.write(apiKey, o);
   buf[size - 1] = 0xab;
   return buf;
+}
+
+interface IFrame { fin: boolean; opcode: number; payload: Buffer }
+
+// A WebSocket client on a plain socket, so a test can see how the server
+// split each message into frames.
+async function rawClient(port: number) {
+  const sock = net.connect(port, '127.0.0.1');
+  const key = crypto.randomBytes(16).toString('base64');
+  sock.write(`GET /?id=raw HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
+    + `Sec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+  let buf = Buffer.alloc(0);
+  let upgraded = false;
+  const frames: IFrame[] = [];
+  let wake: (() => void) | null = null;
+  sock.on('data', (d) => {
+    buf = Buffer.concat([buf, d]);
+    if (!upgraded) {
+      const end = buf.indexOf('\r\n\r\n');
+      if (end === -1) return;
+      buf = buf.subarray(end + 4);
+      upgraded = true;
+    }
+    for (;;) {
+      if (buf.length < 2) break;
+      let len = buf[1] & 0x7f;
+      let off = 2;
+      if (len === 126) {
+        if (buf.length < 4) break;
+        len = buf.readUInt16BE(2);
+        off = 4;
+      } else if (len === 127) {
+        if (buf.length < 10) break;
+        len = Number(buf.readBigUInt64BE(2));
+        off = 10;
+      }
+      if (buf.length < off + len) break;
+      frames.push({ fin: (buf[0] & 0x80) !== 0, opcode: buf[0] & 0x0f, payload: Buffer.from(buf.subarray(off, off + len)) });
+      buf = buf.subarray(off + len);
+    }
+    if (wake) wake();
+  });
+
+  return {
+    // frames of the next whole message
+    async message(timeoutMs = 3000): Promise<IFrame[]> {
+      const end = Date.now() + timeoutMs;
+      for (;;) {
+        const last = frames.findIndex(f => f.fin);
+        if (last !== -1) return frames.splice(0, last + 1);
+        if (Date.now() > end) throw new Error('No whole message arrived');
+        await new Promise<void>((resolve) => { wake = resolve; setTimeout(resolve, 50); });
+      }
+    },
+    sendText(text: string) {
+      const payload = Buffer.from(text);
+      const mask = crypto.randomBytes(4);
+      const head = payload.length < 126
+        ? Buffer.from([0x81, 0x80 | payload.length])
+        : Buffer.from([0x81, 0x80 | 126, payload.length >> 8, payload.length & 0xff]);
+      const masked = Buffer.from(payload.map((b, i) => b ^ mask[i % 4]));
+      sock.write(Buffer.concat([head, mask, masked]));
+    },
+    close() {
+      sock.destroy();
+    },
+  };
+}
+
+function expectFramed(frames: IFrame[]) {
+  expect(frames.length).to.be.greaterThan(1);
+  frames.forEach((f, i) => {
+    expect(f.payload.length).to.be.at.most(16 * 1024);
+    expect(f.opcode).to.equal(i === 0 ? 1 : 0); // text, then continuations
+    expect(f.fin).to.equal(i === frames.length - 1);
+  });
+  return JSON.parse(Buffer.concat(frames.map(f => f.payload)).toString());
 }
 
 describe('compat: WebSocket API', function () {
@@ -70,6 +149,30 @@ describe('compat: WebSocket API', function () {
     expect(err.message).to.equal('HTTP 403');
   });
 
+  it('sends large messages in frames of at most 16 KiB, as before', async () => {
+    // Clients built on the 'websocket' package refuse a frame over 1 MiB.
+    const big = { s: 'x'.repeat(100000), multibyte: 'åäö€'.repeat(5000) };
+    await api('PUT', '/_data/frames/big', big);
+    const raw = await rawClient(await startServer());
+    try {
+      const greeting = await raw.message();
+      expect(greeting).to.have.length(1);
+
+      raw.sendText(JSON.stringify({ msg: 'datastore-operation', apiKey: API_KEY, request: { id: 'r1', op: 'read', bucket: 'frames', key: 'big' } }));
+      const reply = expectFramed(await raw.message());
+      expect(reply.response.value).to.deep.equal(big);
+
+      raw.sendText(JSON.stringify({ msg: 'register-events', apiKey: API_KEY, events: [{ bucket: 'frames', key: '*' }], sendValues: true }));
+      raw.sendText(JSON.stringify({ msg: 'ping' }));
+      expect(JSON.parse((await raw.message())[0].payload.toString())).to.have.key('pong');
+      await api('PUT', '/_data/frames/big', big);
+      const ev = expectFramed(await raw.message());
+      expect(ev.value).to.deep.equal(big);
+    } finally {
+      raw.close();
+    }
+  });
+
   it('answers ping with pong', async () => {
     const c = await connect();
     c.send({ msg: 'ping' });
@@ -108,6 +211,18 @@ describe('compat: WebSocket API', function () {
     await c.op({ op: 'remove', bucket: 'w1', key: 'k2' });
     expect(await c.op({ op: 'remove', bucket: 'w1', key: 'k' })).to.have.keys('id');
     expect((await c.op({ op: 'read', bucket: 'w1', key: 'k' })).error.code).to.equal(404);
+  });
+
+  it('patches one record one at a time, whether its key comes as a number or a string', async () => {
+    // LevelDB keys are strings, so key 1 over the socket and '1' over REST are the same record
+    const c = await connect();
+    await api('PUT', '/_data/numkey/1', { list: [] });
+    await Promise.all(Array.from({ length: 30 }, (_, i) => [
+      c.op({ op: 'patch', bucket: 'numkey', key: 1, patch: [{ op: 'add', path: '/list/-', value: `ws${i}` }] }),
+      api('PATCH', '/_data/numkey/1', [{ op: 'add', path: '/list/-', value: `rest${i}` }]),
+    ]).flat());
+    const list = JSON.parse((await api('GET', '/_data/numkey/1')).text).list;
+    expect(list).to.have.length(60);
   });
 
   it('generates a key for a write without one', async () => {
@@ -317,5 +432,22 @@ describe('compat: replication client', function () {
     const closed = new Promise(resolve => last.ws.once('close', resolve));
     await api('PUT', '/_data/_bucket_config/repl', { replication: false });
     await closed;
+  });
+
+  // Last: writing a bucket config restarts every replication connection.
+  it('keeps the API key out of the status when the URI is malformed', async () => {
+    // over wss:// the key goes in the query string, and ws quotes the whole
+    // address in its invalid-URL error
+    await api('PUT', '/_data/_bucket_config/badrepl', { replication: true, replicationURI: 'wss://bad host/', apiKey: 'topsecret' });
+    try {
+      const status = await waitFor(async () => {
+        const s = JSON.parse((await api('GET', '/_data/_bucket_config/badrepl')).text).status.replicationStatus;
+        return s && s !== 'not started' ? s : null;
+      }, 3000, 'replication status');
+      expect(status).to.include('api-key=***');
+      expect(status).to.not.include('topsecret');
+    } finally {
+      await api('PUT', '/_data/_bucket_config/badrepl', { replication: false });
+    }
   });
 });

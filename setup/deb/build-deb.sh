@@ -28,7 +28,7 @@ rmdir "$PACKAGE_DIR/opt/cachearoo/app_temp"
 
 # Copy the production node_modules
 cd build
-npm install --production --silent
+npm ci --omit=dev --silent
 cd ..
 cp -r build/node_modules "$PACKAGE_DIR/opt/cachearoo/"
 

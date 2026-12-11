@@ -110,6 +110,12 @@ describe('json-patch port', () => {
     expect(out).to.deep.equal({ a: { b: 1 }, c: [2, 3, 1], 'x/y': 9, copy: { b: 1 } });
   });
 
+  it('leaves the document alone for a copy or move onto the same path', () => {
+    expect(jsonPatch.apply({ a: 1 }, { op: 'copy', from: '/a', path: '/a' })).to.deep.equal({ a: 1 });
+    expect(jsonPatch.apply([1, 2], { op: 'copy', from: '/0', path: '/0' })).to.deep.equal([1, 2]);
+    expect(jsonPatch.apply({ a: { b: 1 } }, { op: 'move', from: '/a/b', path: '/a/b' })).to.deep.equal({ a: { b: 1 } });
+  });
+
   it('keeps the old errors', () => {
     const err = (patch: any, doc: any = { a: 1 }) => {
       try {
