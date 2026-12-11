@@ -1,23 +1,30 @@
-import { client as WebSocketClient } from 'websocket';
+import WebSocket = require('ws');
 import { DataStore } from './datastore/datastore';
 import { IBucket } from './datastore/idatastore';
 import { getDeviceId } from './device-id';
 import { logger } from './logger';
 const reconnectDelay = 5000;
+// Ping the master after this long without hearing from it, and drop the
+// connection if it still says nothing within the grace period.
+const keepaliveInterval = 5000;
+const keepaliveGracePeriod = 10000;
+const maxMessageSize = 128 * 1024 * 1024;
 const clients = new Map<string, ReplicationClient>();
 
 class ReplicationClient {
   public uri: string;
   private safeUri: string;
-  private socket: WebSocketClient;
-  private ds: DataStore;
+  private socket: WebSocket | null = null;
 
   private doReconnect: boolean;
   private _status: string;
   private _connected: boolean;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private keepaliveTimer: NodeJS.Timeout | null = null;
+  private lastSeen = 0;
+  private pingSentAt = 0;
 
   private callback;
-  private connection;
 
   private bucket: IBucket;
 
@@ -27,109 +34,154 @@ class ReplicationClient {
   constructor(uri: string, bucket: IBucket, callback) {
     this.uri = uri;
     this.safeUri = redactUri(uri);
-
-    this.socket = new WebSocketClient({
-      maxReceivedMessageSize: 128 * 1024 * 1024,
-      keepalive: true,
-      keepaliveInterval: 5000,
-      dropConnectionOnKeepaliveTimeout: true,
-      keepaliveGracePeriod: 10000,
-    } as any);
-
     this.doReconnect = true;
     this._status = 'not started';
     this._connected = false;
     this.callback = callback;
-    this.connection = null;
-
     this.bucket = bucket;
   }
 
   public disconnect() {
     this.doReconnect = false;
     this._connected = false;
-    if (this.connection) {
-      this.connection.close();
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    if (this.socket) {
+      if (this.socket.readyState === WebSocket.OPEN) {
+        this.socket.close();
+      } else {
+        this.socket.terminate();
+      }
     }
   }
 
   public connect() {
-    this.socket.on('connectFailed', (error) => {
-      logger.error(`Replication connect error ${error.toString()}`);
-      this._connected = false;
-      this.bucket.status.replicationConnected = false;
-      this.bucket.status.replicationStatus = error.toString();
-      this._status = error.toString();
-      this.reconnect();
-    });
+    this.tryConnect();
+  }
 
-    this.socket.on('connect', (connection) => {
+  private setFailed(message: string) {
+    this._connected = false;
+    this.bucket.status.replicationConnected = false;
+    this.bucket.status.replicationStatus = message;
+    this._status = message;
+  }
+
+  // new WebSocket() throws synchronously for a malformed/relative URI. Treat
+  // that like any other connect failure (log + schedule reconnect) so one bad
+  // bucket URI can't crash the server.
+  private tryConnect() {
+    this.reconnectTimer = null;
+    if (!this.doReconnect) return;
+
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(this.uri, {
+        headers: this.handshakeHeaders(),
+        maxPayload: maxMessageSize,
+        perMessageDeflate: false,
+      });
+    } catch (err) {
+      const message = (err instanceof Error) ? err.message : String(err);
+      logger.error(`Replication connect error for ${this.bucket.key}: ${message}`);
+      this.setFailed(message);
+      this.reconnect();
+      return;
+    }
+    this.socket = socket;
+    let opened = false;
+
+    socket.on('open', () => {
+      opened = true;
       logger.info(`Replication connected for ${this.bucket.key} to ${this.safeUri}`);
       this.bucket.status.replicationConnected = true;
       this.bucket.status.replicationStatus = `connected to ${this.safeUri}`;
       this._status = `connected to ${this.safeUri}`;
       this._connected = true;
-      this.connection = connection;
-      connection.sendUTF(JSON.stringify({
+      this.startKeepalive(socket);
+      socket.send(JSON.stringify({
         msg: 'register-replication-client',
         apiKey: this.bucket.config.apiKey,
         events: [{ bucket: this.bucket.key, key: '*' }],
       }));
+    });
 
-      connection.on('error', (error) => {
+    // On a failed connect ws emits 'error' and then 'close'; 'close' reconnects.
+    socket.on('error', (error) => {
+      if (opened) {
         logger.error(`ws client error ${error}`);
-      });
+      } else if (this.doReconnect) {
+        logger.error(`Replication connect error ${error.toString()}`);
+        this.setFailed(error.toString());
+      }
+    });
 
-      connection.on('close', () => {
+    socket.on('close', () => {
+      this.stopKeepalive();
+      if (this.socket === socket) this.socket = null;
+      if (opened) {
         this.bucket.status.replicationConnected = false;
         this.bucket.status.replicationStatus = `disconnected - ${this.safeUri}`;
         logger.warn('ws client closed');
-        this._connected = false;
         this._status = 'closed';
-        this.reconnect();
-      });
-
-      connection.on('message', (message) => {
-        if (message.type === 'utf8') {
-          try {
-            const msg = JSON.parse(message.utf8Data);
-            if ((msg) && (msg.bucket)) {
-              this.callback(msg);
-            } else if (msg.response?.error) {
-              this.bucket.status.replicationStatus = msg.response.error;
-            }
-          } catch (err) {
-            logger.error(`Replication client failed to receive message: ${message}`);
-          }
-        }
-      });
+      }
+      this._connected = false;
+      this.reconnect();
     });
-    this.tryConnect();
+
+    const seen = () => {
+      this.lastSeen = Date.now();
+      this.pingSentAt = 0;
+    };
+    socket.on('ping', seen);
+    socket.on('pong', seen);
+
+    socket.on('message', (data: WebSocket.RawData, isBinary: boolean) => {
+      seen();
+      if (isBinary) return;
+      const text = data.toString();
+      try {
+        const msg = JSON.parse(text);
+        if ((msg) && (msg.bucket)) {
+          this.callback(msg);
+        } else if (msg.response?.error) {
+          this.bucket.status.replicationStatus = msg.response.error;
+        }
+      } catch (err) {
+        logger.error(`Replication client failed to receive message: ${text.substring(0, 200)}`);
+      }
+    });
   }
 
-  // socket.connect() throws synchronously for a malformed/relative URI, which the
-  // 'connectFailed' handler does not catch. Treat that like any other connect
-  // failure (log + schedule reconnect) so one bad bucket URI can't crash the server.
-  private tryConnect() {
-    try {
-      this.socket.connect(this.uri, null, null, this.handshakeHeaders());
-    } catch (err) {
-      const message = (err instanceof Error) ? err.message : String(err);
-      logger.error(`Replication connect error for ${this.bucket.key}: ${message}`);
-      this._connected = false;
-      this.bucket.status.replicationConnected = false;
-      this.bucket.status.replicationStatus = message;
-      this._status = message;
-      this.reconnect();
-    }
+  private startKeepalive(socket: WebSocket) {
+    this.stopKeepalive();
+    this.lastSeen = Date.now();
+    this.pingSentAt = 0;
+    this.keepaliveTimer = setInterval(() => {
+      const now = Date.now();
+      if (this.pingSentAt === 0) {
+        if (now - this.lastSeen >= keepaliveInterval) {
+          this.pingSentAt = now;
+          socket.ping();
+        }
+      } else if (now - this.pingSentAt >= keepaliveGracePeriod) {
+        logger.warn(`Replication master ${this.safeUri} did not answer keepalive, reconnecting`);
+        socket.terminate();
+      }
+    }, 1000);
+    this.keepaliveTimer.unref();
+  }
+
+  private stopKeepalive() {
+    if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
   }
 
   // Send the bucket's API key on the WebSocket upgrade request so proxies or
   // auth layers in front of the master can check it. The master itself still
   // validates the key from the register-replication-client message.
-  private handshakeHeaders(): Record<string, string> | null {
+  private handshakeHeaders(): Record<string, string> | undefined {
     const apiKey = this.bucket.config.apiKey;
-    if (!apiKey) return null;
+    if (!apiKey) return undefined;
     return { 'API-Key': apiKey, 'x-api-key': apiKey };
   }
 
@@ -138,8 +190,9 @@ class ReplicationClient {
       logger.debug('Skip reconnect');
       return;
     }
+    if (this.reconnectTimer) return;
     logger.info('reconnecting in 5000ms');
-    setTimeout(() => { this.tryConnect(); }, reconnectDelay);
+    this.reconnectTimer = setTimeout(() => { this.tryConnect(); }, reconnectDelay);
   }
 }
 

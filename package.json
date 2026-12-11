@@ -18,8 +18,8 @@
     "notices": "node scripts/gen-third-party-notices.js",
     "sbom": "node scripts/generate-sbom.mjs",
     "sbom:md": "node scripts/sbom-report.mjs SBOM.md",
-    "compliance": "npm run sbom && npm run sbom:md && npm run notices",    
-    "test": "ts-mocha test/**/*.test.ts"
+    "compliance": "npm run sbom && npm run sbom:md && npm run notices",
+    "test": "mocha"
   },
   "description": "Cachearoo - production-grade key/value store with a WebSocket event bus",
   "version": "1.0.16",
@@ -34,31 +34,25 @@
     "url": "https://github.com/stinkydev/cachearoo/issues"
   },
   "dependencies": {
-    "basic-auth": "^2.0.1",
     "express": "^5.1.0",
-    "json-patch": "~0.7.0",
     "level": "^7.0.1",
-    "nconf": "^0.12.1",
-    "await-semaphore": "^0.1.3",
-    "websocket": "^1.0.35",
     "winston": "^3.17.0",
-    "winston-daily-rotate-file": "^5.0.0"
+    "winston-daily-rotate-file": "^5.0.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.0.0",
     "@types/express": "^5.0.0",
     "@types/mocha": "^10.0.0",
-    "@types/nconf": "^0.10.0",
     "@types/node": "^24.0.0",
-    "@types/websocket": "^1.0.10",
-    "@eslint/js": "^9.0.0",
+    "@types/ws": "^8.18.2",
     "chai": "^4.5.0",
     "chai-http": "^4.4.0",
     "cross-env": "^7.0.3",
     "eslint": "^9.0.0",
     "mocha": "^10.8.2",
+    "ts-node": "^10.9.2",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.0.0",
-    "ts-mocha": "^10.0.0",
-    "ts-node": "^10.9.2"
+    "typescript-eslint": "^8.0.0"
   }
 }

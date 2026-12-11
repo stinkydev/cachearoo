@@ -1,5 +1,5 @@
-const jsonPatch = require('json-patch');
-import { Semaphore } from 'await-semaphore';
+import * as jsonPatch from '../json-patch';
+import { KeyedMutex, Mutex } from '../mutex';
 import { FileUtils } from '../file-utils';
 
 import { DataStoreInMemory } from './datastore-memory';
@@ -13,8 +13,14 @@ import { ALREADY_EXISTS, NOT_FOUND, StoreError } from '../store-error';
 const BUCKET_CONFIG_NAME = '_bucket_config';
 const VIRTUAL_PATHS_CONFIG_NAME = '_virtual_paths_config';
 
-const writeSemaphore = new Semaphore(1);
-const bucketCreationSemaphore = new Semaphore(1);
+// A read-modify-write (patch, write-if-absent) holds the lock of its own key,
+// so it never waits on work on other keys.
+const keyLocks = new KeyedMutex();
+const bucketCreationSemaphore = new Mutex();
+
+function lockName(bucketName: string, key: string) {
+  return JSON.stringify([bucketName, key]);
+}
 
 // not visible in bucket list etc
 const systemBuckets = [BUCKET_CONFIG_NAME, VIRTUAL_PATHS_CONFIG_NAME];
@@ -302,7 +308,7 @@ export class DataStore extends EventEmitter{
 
   public async writeFailIfExists(bucketName: string, key: string,
       value: any, userdata: any, expire: string, requestId: string) {
-    const release = await writeSemaphore.acquire();
+    const release = await keyLocks.acquire(lockName(bucketName, key));
 
     let exists = false;
     try {
@@ -323,7 +329,7 @@ export class DataStore extends EventEmitter{
     if (!bucket) throw new StoreError(NOT_FOUND, `Bucket ${bucketName} not found`);
     const storage = this.getStorage(bucket);
 
-    const release = await writeSemaphore.acquire();
+    const release = await keyLocks.acquire(lockName(bucketName, key));
     try {
       const obj = await storage.read(bucket, key);
       const patched = jsonPatch.apply(obj.value, patch);

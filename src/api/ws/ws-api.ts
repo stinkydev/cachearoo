@@ -1,15 +1,22 @@
-import { connection, Message, server as WebSocketServer } from 'websocket';
+import { WebSocketServer, WebSocket, RawData } from 'ws';
+import { IncomingMessage, Server } from 'http';
+import { Duplex } from 'stream';
 import { WSAPIDataStoreOperations } from './ws-datastore-operations';
+import { SubscriptionIndex } from './subscriptions';
 
 import { getDeviceId } from '../../device-id';
 
-import * as URL from 'url';
 import { DataStore } from '../../datastore/datastore';
-import { Server } from 'http';
 import { logger } from '../../logger';
 import { FORBIDDEN } from '../../store-error';
 
 const MAX_OBJ_SIZE = 1024 * 1024 * 128;
+
+// A client that sends nothing for KEEPALIVE_INTERVAL is pinged, and dropped
+// if it still sends nothing (not even the pong) within KEEPALIVE_GRACE.
+// These are the defaults of the 'websocket' package the server used before.
+const KEEPALIVE_INTERVAL = 20000;
+const KEEPALIVE_GRACE = 10000;
 
 interface IBroadcastObject {
   bucket: string;
@@ -31,24 +38,39 @@ interface IConnectionInfo {
   remoteAddress: string;
 }
 
-interface IEventRegistration {
-  bucket: string;
-  key: string;
-}
-
-interface IConnectionWithInfo extends connection {
-  info: IConnectionInfo;
-  registeredEvents: IEventRegistration[];
-  isReplication: boolean;
-  sendValues: boolean;
-  callback: any;
-}
-
 interface IBinaryHeader {
   type: number;
   bucket: string;
   key: string;
   apiKey: string;
+}
+
+export interface IWSAPIOptions {
+  keepaliveInterval?: number;
+  keepaliveGracePeriod?: number;
+}
+
+// One connected client. Other modules hold on to it as the "connection": the
+// datastore operations reply through send(), and it is the userdata of the
+// writes it makes, which is how a client is spared the echo of its own write.
+export class WSClient {
+  public info: IConnectionInfo;
+  // as the client sent them; the replication sync reads this
+  public registeredEvents: any = [];
+  public isReplication = false;
+  public sendValues = true;
+  public callback: any = null;
+
+  public lastSeen = Date.now();
+  public pingSentAt = 0;
+
+  constructor(public readonly socket: WebSocket, info: IConnectionInfo) {
+    this.info = info;
+  }
+
+  public send(payload: string | Buffer) {
+    this.socket.send(payload);
+  }
 }
 
 function bufferToHeader(buffer: Buffer): IBinaryHeader {
@@ -74,12 +96,29 @@ function bufferToHeader(buffer: Buffer): IBinaryHeader {
   return res;
 }
 
+function queryParam(url: string | undefined, name: string): string | undefined {
+  try {
+    const value = new URL(url || '/', 'http://localhost').searchParams.get(name);
+    return value === null ? undefined : value;
+  } catch (e) {
+    return undefined;
+  }
+}
+
+function rejectUpgrade(socket: Duplex, status: number, reason: string) {
+  socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+}
+
 export class WSAPI {
   private wsServer: WebSocketServer;
-  private wsClients: IConnectionWithInfo[] = [];
+  private wsClients = new Set<WSClient>();
+  private subscriptions = new SubscriptionIndex<WSClient>();
   private dsOperations: WSAPIDataStoreOperations;
   private apiKey: string | null;
   private publicReadOk: boolean;
+  private keepaliveTimer: NodeJS.Timeout | null = null;
+  private httpServer: Server | null = null;
+  private onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => this.handleUpgrade(req, socket, head);
 
   public onSynchronizeReplicationClient: any = null;
 
@@ -87,152 +126,200 @@ export class WSAPI {
     this.dsOperations = new WSAPIDataStoreOperations(datastore);
   }
 
-  public init(server: Server, apiKey: string | null, publicReadOk: boolean) {
+  public init(server: Server, apiKey: string | null, publicReadOk: boolean, options: IWSAPIOptions = {}) {
     this.apiKey = apiKey;
     this.publicReadOk = publicReadOk;
 
     this.wsServer = new WebSocketServer({
-      httpServer: server,
-      maxReceivedFrameSize: MAX_OBJ_SIZE,
-      maxReceivedMessageSize: MAX_OBJ_SIZE,
+      noServer: true,
+      clientTracking: false,
+      maxPayload: MAX_OBJ_SIZE,
+      perMessageDeflate: false,
+      // Accept without choosing a subprotocol, as before.
+      handleProtocols: () => false,
+    });
+    this.httpServer = server;
+    server.on('upgrade', this.onUpgrade);
+
+    const interval = options.keepaliveInterval ?? KEEPALIVE_INTERVAL;
+    const grace = options.keepaliveGracePeriod ?? KEEPALIVE_GRACE;
+    this.keepaliveTimer = setInterval(() => this.checkKeepalive(interval, grace), Math.max(20, Math.min(interval, grace) / 4));
+    this.keepaliveTimer.unref();
+  }
+
+  public close() {
+    if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
+    if (this.httpServer) this.httpServer.off('upgrade', this.onUpgrade);
+    for (const client of this.wsClients) client.socket.terminate();
+  }
+
+  private checkKeepalive(interval: number, grace: number) {
+    const now = Date.now();
+    for (const client of this.wsClients) {
+      if (client.pingSentAt === 0) {
+        if (now - client.lastSeen >= interval) {
+          client.pingSentAt = now;
+          try {
+            client.socket.ping();
+          } catch (e) {
+            // the socket is closing; its 'close' cleans up
+          }
+        }
+      } else if (now - client.pingSentAt >= grace) {
+        logger.warn(`ws client (${client.info.remoteAddress}) did not answer keepalive, dropping it`);
+        client.socket.terminate();
+      }
+    }
+  }
+
+  private handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+    if (queryParam(req.url, 'id') === getDeviceId()) {
+      logger.warn('Rejecting connection with same id');
+      rejectUpgrade(socket, 403, 'Forbidden');
+      return;
+    }
+    this.wsServer.handleUpgrade(req, socket, head, ws => this.onConnection(ws, req));
+  }
+
+  private onConnection(socket: WebSocket, request: IncomingMessage) {
+    const connection = new WSClient(socket, {
+      clientId: queryParam(request.url, 'id'),
+      bytesSent: 0,
+      reads: 0,
+      writes: 0,
+      events: 0,
+      connectedSince: new Date().toISOString(),
+      remoteAddress: (request.headers['x-forwarded-for'] || request.socket.remoteAddress) as string,
+    });
+    connection.callback = this.onSynchronizeReplicationClient;
+    this.wsClients.add(connection);
+
+    try {
+      connection.send(JSON.stringify({ id: getDeviceId() }));
+    } catch (e) {
+      logger.error(`Could not send device id: ${e.message}`);
+    }
+
+    const seen = () => {
+      connection.lastSeen = Date.now();
+      connection.pingSentAt = 0;
+    };
+    socket.on('pong', seen);
+    socket.on('ping', seen);
+
+    socket.on('message', (data: RawData, isBinary: boolean) => {
+      seen();
+      // binaryType is the default 'nodebuffer', so data is a Buffer
+      const buffer = Buffer.isBuffer(data) ? data : Buffer.concat(Array.isArray(data) ? data : [Buffer.from(data)]);
+      if (isBinary) {
+        this.onBinaryMessage(connection, buffer);
+      } else {
+        this.onTextMessage(connection, buffer.toString('utf8'));
+      }
     });
 
-    // WebSocket server
-    this.wsServer.on('request', (request) => {
-      const url = URL.parse(request.httpRequest.url, true);
-      if (url.query.id === getDeviceId()) {
-        logger.warn('Rejecting connection with same id');
-        return request.reject();
-      }
+    // A socket error (e.g. a client with a poor connection that resets) emits
+    // 'error'; without a listener the process would crash. Log it and let the
+    // following 'close' clean up.
+    socket.on('error', (err: Error) => {
+      logger.warn(`ws client error (${connection.info.remoteAddress}): ${err && err.message ? err.message : err}`);
+    });
 
-      const connection = request.accept(null, request.origin) as any as IConnectionWithInfo;
-      connection.info = {
-        clientId: url.query.id as string,
-        bytesSent: 0,
-        reads: 0,
-        writes: 0,
-        events: 0,
-        connectedSince: new Date().toISOString(),
-        remoteAddress: (request.httpRequest.headers['x-forwarded-for'] ||
-          request.httpRequest.connection.remoteAddress) as string,
-      };
-
-      connection.registeredEvents = [];
-      connection.isReplication = false;
-      connection.sendValues = true;
-      connection.callback = this.onSynchronizeReplicationClient;
-      this.wsClients.push(connection);
-
-      try {
-        connection.send(JSON.stringify({ id: getDeviceId() }));
-      } catch (e) {
-        logger.error(`Could not send device id: ${e.message}`);
-      }
-
-      (connection as connection).on('message', (message: Message) => {
-        if (message.type === 'binary') {
-          const data = message.binaryData;
-          try {
-            if (data.length >= 128) {
-              const headerBuf = data.slice(0, 127);
-              const header = bufferToHeader(headerBuf);
-              if ((this.apiKey) && (this.apiKey !== header.apiKey)) {
-                return connection.send(JSON.stringify({ response: { error: 'Not authorized to send event' } }));
-              }
-              this.wsBroadcastBinary(header.bucket, header.key, data, connection);
-            }
-          } catch (err) {
-            logger.error(err);
-          }
-
-        } else if (message.type === 'utf8') {
-            // process WebSocket message
-          try {
-            connection.info.bytesSent = connection.info.bytesSent + message.utf8Data.length;
-            const obj = JSON.parse(message.utf8Data);
-            if (obj.msg === 'register-events') {
-              if ((this.apiKey) && ((this.apiKey !== obj.apiKey) && (!this.publicReadOk))) {
-                return;
-              }
-              connection.registeredEvents = obj.events;
-              connection.isReplication = false;
-              connection.sendValues = obj.sendValues;
-            }
-
-            if (obj.msg === 'register-replication-client') {
-              if ((this.apiKey) && (this.apiKey !== obj.apiKey)) {
-                if (!this.publicReadOk) {
-                  return connection.send(JSON.stringify({ response: { error: 'Not authorized' } }));
-                }
-              }
-              connection.registeredEvents = obj.events;
-              connection.isReplication = true;
-              if (connection.callback != null) {
-                connection.callback(connection, sendBucket);
-              }
-            }
-
-            if (obj.msg === 'datastore-operation') {
-              if ((this.apiKey) && ((this.apiKey !== obj.apiKey))) {
-                const isRead = this.dsOperations.isReadOperation(obj);
-                if ((!isRead) || (isRead && !this.publicReadOk)) {
-                  return connection.send(JSON.stringify({ response: { id: obj.request.id, error: { code: FORBIDDEN, message: 'Not authorized' } } }));
-                }
-              }
-
-              this.dsOperations.processOperation(obj, connection)
-                .catch(err => logger.error(`WSAPI datastore operation error: ${err.stack}`));
-            }
-
-            if (obj.msg === 'event-broadcast') {
-              if ((this.apiKey) && (this.apiKey !== obj.apiKey)) {
-                return connection.send(JSON.stringify({ response: { error: 'Not authorized to send event' } }));
-              }
-
-              if (obj.event.bucket) {
-                obj.event.bucket = `${obj.event.bucket}`;
-              }
-              this.wsBroadcastChange(
-                obj.event.bucket,
-                obj.event.key,
-                obj.event.value,
-                false,
-                connection,
-                new Date().toISOString(),
-              );
-            }
-
-            if (obj.msg === 'ping') {
-              connection.send(JSON.stringify({ pong: new Date().toISOString() }));
-            }
-
-          } catch (e) {
-            logger.error(e);
-            connection.send(JSON.stringify({ response: { error: 'Message is not valid JSON' } }));
-          }
-        }
-      });
-
-      // A socket error (e.g. a client with a poor connection that resets) emits
-      // 'error'; without a listener Node throws an unhandled error and can take
-      // the whole process down. Log it and let the following 'close' clean up.
-      connection.on('error', (err: Error) => {
-        logger.warn(`ws client error (${connection.info.remoteAddress}): ${err && err.message ? err.message : err}`);
-      });
-
-      connection.on('close', () => {
-        const index = this.wsClients.indexOf(connection);
-        this.dsOperations.deleteSessionExpiringKeys(connection);
-
-        if (index !== -1) {
-          this.wsClients.splice(index, 1);
-        }
-      });
+    socket.on('close', () => {
+      this.dsOperations.deleteSessionExpiringKeys(connection);
+      this.subscriptions.remove(connection);
+      this.wsClients.delete(connection);
     });
   }
 
+  private onBinaryMessage(connection: WSClient, data: Buffer) {
+    try {
+      if (data.length >= 128) {
+        const header = bufferToHeader(data.subarray(0, 127));
+        if ((this.apiKey) && (this.apiKey !== header.apiKey)) {
+          return connection.send(JSON.stringify({ response: { error: 'Not authorized to send event' } }));
+        }
+        this.wsBroadcastBinary(header.bucket, header.key, data, connection);
+      }
+    } catch (err) {
+      logger.error(err);
+    }
+  }
+
+  private onTextMessage(connection: WSClient, text: string) {
+    try {
+      connection.info.bytesSent = connection.info.bytesSent + text.length;
+      const obj = JSON.parse(text);
+      if (obj.msg === 'register-events') {
+        if ((this.apiKey) && ((this.apiKey !== obj.apiKey) && (!this.publicReadOk))) {
+          return;
+        }
+        this.register(connection, obj.events, false);
+        connection.sendValues = obj.sendValues;
+      }
+
+      if (obj.msg === 'register-replication-client') {
+        if ((this.apiKey) && (this.apiKey !== obj.apiKey)) {
+          if (!this.publicReadOk) {
+            return connection.send(JSON.stringify({ response: { error: 'Not authorized' } }));
+          }
+        }
+        this.register(connection, obj.events, true);
+        if (connection.callback != null) {
+          connection.callback(connection, sendBucket);
+        }
+      }
+
+      if (obj.msg === 'datastore-operation') {
+        if ((this.apiKey) && ((this.apiKey !== obj.apiKey))) {
+          const isRead = this.dsOperations.isReadOperation(obj);
+          if ((!isRead) || (isRead && !this.publicReadOk)) {
+            return connection.send(JSON.stringify({ response: { id: obj.request.id, error: { code: FORBIDDEN, message: 'Not authorized' } } }));
+          }
+        }
+
+        this.dsOperations.processOperation(obj, connection)
+          .catch(err => logger.error(`WSAPI datastore operation error: ${err.stack}`));
+      }
+
+      if (obj.msg === 'event-broadcast') {
+        if ((this.apiKey) && (this.apiKey !== obj.apiKey)) {
+          return connection.send(JSON.stringify({ response: { error: 'Not authorized to send event' } }));
+        }
+
+        if (obj.event.bucket) {
+          obj.event.bucket = `${obj.event.bucket}`;
+        }
+        this.wsBroadcastChange(
+          obj.event.bucket,
+          obj.event.key,
+          obj.event.value,
+          false,
+          connection,
+          new Date().toISOString(),
+        );
+      }
+
+      if (obj.msg === 'ping') {
+        connection.send(JSON.stringify({ pong: new Date().toISOString() }));
+      }
+
+    } catch (e) {
+      logger.error(e);
+      connection.send(JSON.stringify({ response: { error: 'Message is not valid JSON' } }));
+    }
+  }
+
+  // Exposed for the benchmark and tests.
+  public register(connection: WSClient, events: any, isReplication: boolean) {
+    connection.registeredEvents = events;
+    connection.isReplication = isReplication;
+    this.subscriptions.set(connection, events);
+  }
+
   public getClientConnectionInfo() {
-    const res = { numberOfClients: this.wsClients.length, clients: [] as any[] };
+    const res = { numberOfClients: this.wsClients.size, clients: [] as any[] };
     this.wsClients.forEach(client => res.clients.push(client.info));
     return res;
   }
@@ -241,19 +328,9 @@ export class WSAPI {
     this.onSynchronizeReplicationClient = func;
   }
 
-  // Does a connection's registration list cover (bucket, key)? '*' matches any.
-  private isSubscribed(registeredEvents: IEventRegistration[], bucket: string, key: string): boolean {
-    for (const ev of registeredEvents) {
-      if (((ev.bucket === bucket) || (ev.bucket === '*')) && ((ev.key === key) || (ev.key === '*'))) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   // Send to one subscriber without letting a failure (e.g. a dead/poor socket)
   // abort the broadcast loop or propagate back into the datastore write path.
-  private safeSend(destination: IConnectionWithInfo, payload: string | Buffer) {
+  private safeSend(destination: WSClient, payload: string | Buffer) {
     try {
       destination.send(payload);
       destination.info.events++;
@@ -262,13 +339,11 @@ export class WSAPI {
     }
   }
 
-  public wsBroadcastBinary(bucket: string, key: string, value: Buffer, originConnection: connection) {
-    for (const destination of this.wsClients) {
-      if (destination === originConnection) continue;
-      if (this.isSubscribed(destination.registeredEvents, bucket, key)) {
-        this.safeSend(destination, value);
-      }
-    }
+  public wsBroadcastBinary(bucket: string, key: string, value: Buffer, originConnection: any) {
+    this.subscriptions.forEachSubscriber(bucket, key, (destination) => {
+      if (destination === originConnection) return;
+      this.safeSend(destination, value);
+    });
   }
 
   public wsBroadcastChange(bucket: string, key: string, value: any, isDeleted: boolean,
@@ -276,6 +351,8 @@ export class WSAPI {
 
     const base: IBroadcastObject = { bucket, key, timestamp, originRequestId };
     if (originConnection) {
+      // Connections have never had a clientId property, so this stays unset;
+      // kept so the message shape does not change.
       base.clientId = originConnection.clientId;
     }
     if (isDeleted) {
@@ -287,9 +364,8 @@ export class WSAPI {
     let strWithValue: string | null = null;
     let strWithoutValue: string | null = null;
 
-    for (const destination of this.wsClients) {
-      if (destination === originConnection) continue;
-      if (!this.isSubscribed(destination.registeredEvents, bucket, key)) continue;
+    this.subscriptions.forEachSubscriber(bucket, key, (destination) => {
+      if (destination === originConnection) return;
 
       const sendValue = destination.isReplication || destination.sendValues;
       let payload: string;
@@ -301,10 +377,10 @@ export class WSAPI {
         payload = strWithoutValue;
       }
       this.safeSend(destination, payload);
-    }
+    });
   }
 }
 
-function sendBucket(connection: any, bucket: string, data: any) {
+function sendBucket(connection: WSClient, bucket: string, data: any) {
   connection.send(JSON.stringify({ bucket, data }));
 }
