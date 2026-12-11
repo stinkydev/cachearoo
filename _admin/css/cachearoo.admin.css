@@ -350,6 +350,21 @@ input[type="radio"] {
   line-height: 1.45 !important;
 }
 
+#key-editor .json-status {
+  margin: .5rem 0 0;
+  padding: .4rem .6rem;
+}
+
+#key-editor .json-status pre {
+  margin: 0;
+  color: inherit;
+  font-family: var(--admin-mono);
+  font-size: .76rem;
+  line-height: 1.35;
+  white-space: pre;
+  overflow-x: auto;
+}
+
 @media (max-width: 640px) {
   .app-content {
     padding: .8rem;

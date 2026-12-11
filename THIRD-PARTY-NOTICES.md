@@ -27,7 +27,6 @@ full license texts are reproduced in the "License texts" section.
 | @popperjs/core | 2.11.8 | MIT |
 | @react-aria/ssr | 3.10.1 | Apache-2.0 |
 | @react-types/shared | 3.35.0 | Apache-2.0 |
-| @remix-run/router | 1.23.4 | MIT |
 | @restart/hooks | 0.4.16 | MIT |
 | @restart/hooks | 0.5.1 | MIT |
 | @restart/ui | 1.9.4 | MIT |
@@ -67,6 +66,7 @@ full license texts are reproduced in the "License texts" section.
 | content-type | 2.1.0 | MIT |
 | content-type | 2.0.0 | MIT |
 | cookie | 0.7.2 | MIT |
+| cookie | 1.1.1 | MIT |
 | cookie-signature | 1.2.2 | MIT |
 | csstype | 3.2.3 | MIT |
 | d | 1.0.2 | ISC |
@@ -177,8 +177,7 @@ full license texts are reproduced in the "License texts" section.
 | react-draggable | 4.4.5 | MIT |
 | react-is | 16.13.1 | MIT |
 | react-lifecycles-compat | 3.0.4 | MIT |
-| react-router | 6.30.6 | MIT |
-| react-router-dom | 6.30.6 | MIT |
+| react-router | 7.18.7 | MIT |
 | react-stately | 3.47.0 | Apache-2.0 |
 | react-transition-group | 4.4.5 | BSD-3-Clause |
 | readable-stream | 3.6.0 | MIT |
@@ -192,6 +191,7 @@ full license texts are reproduced in the "License texts" section.
 | scheduler | 0.23.2 | MIT |
 | send | 1.2.1 | MIT |
 | serve-static | 2.2.1 | MIT |
+| set-cookie-parser | 2.7.3 | MIT |
 | setprototypeof | 1.2.0 | ISC |
 | side-channel | 1.1.1 | MIT |
 | side-channel-list | 1.0.1 | MIT |
@@ -1945,38 +1945,6 @@ Apache License
    limitations under the License.
 ```
 
-### @remix-run/router@1.23.4
-
-- License: MIT
-- Author: Remix Software <hello@remix.run>
-- Homepage: https://github.com/remix-run/react-router
-
-```
-MIT License
-
-Copyright (c) React Training LLC 2015-2019
-Copyright (c) Remix Software Inc. 2020-2021
-Copyright (c) Shopify Inc. 2022-2023
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ### @restart/hooks@0.4.16
 
 - License: MIT
@@ -3213,6 +3181,38 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ### cookie@0.7.2
+
+- License: MIT
+- Author: Roman Shtylman <shtylman@gmail.com>
+- Homepage: jshttp/cookie
+
+```
+(The MIT License)
+
+Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com>
+Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### cookie@1.1.1
 
 - License: MIT
 - Author: Roman Shtylman <shtylman@gmail.com>
@@ -6703,39 +6703,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### react-router@6.30.6
-
-- License: MIT
-- Author: Remix Software <hello@remix.run>
-- Homepage: https://github.com/remix-run/react-router
-
-```
-MIT License
-
-Copyright (c) React Training LLC 2015-2019
-Copyright (c) Remix Software Inc. 2020-2021
-Copyright (c) Shopify Inc. 2022-2023
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### react-router-dom@6.30.6
+### react-router@7.18.7
 
 - License: MIT
 - Author: Remix Software <hello@remix.run>
@@ -7405,6 +7373,36 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### set-cookie-parser@2.7.3
+
+- License: MIT
+- Author: Nathan Friedly
+- Homepage: https://github.com/nfriedly/set-cookie-parser
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```
 
 ### setprototypeof@1.2.0
