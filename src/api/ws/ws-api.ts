@@ -18,6 +18,32 @@ const MAX_OBJ_SIZE = 1024 * 1024 * 128;
 const KEEPALIVE_INTERVAL = 20000;
 const KEEPALIVE_GRACE = 10000;
 
+// The 'websocket' package the server used before sent every message in frames
+// of at most 16 KiB, and clients built on that package (the cachearoo client
+// library, older replicas) refuse a single frame over 1 MiB by default. So
+// larger messages go out in frames of this size, as before.
+export const FRAME_SIZE = 16 * 1024;
+
+// A message ready to send: small text as a string, anything that may need
+// more than one frame as bytes. A UTF-16 code unit is at most 3 bytes of UTF-8.
+type Outgoing = string | Buffer;
+
+function prepareText(text: string): Outgoing {
+  return text.length * 3 <= FRAME_SIZE ? text : Buffer.from(text);
+}
+
+function sendFramed(socket: WebSocket, data: Outgoing, binary: boolean) {
+  if (typeof data === 'string' || data.length <= FRAME_SIZE) {
+    socket.send(data, { binary });
+    return;
+  }
+  // Sent in one synchronous loop, so no other message can come in between.
+  for (let offset = 0; offset < data.length; offset += FRAME_SIZE) {
+    const end = Math.min(offset + FRAME_SIZE, data.length);
+    socket.send(data.subarray(offset, end), { binary, fin: end === data.length });
+  }
+}
+
 interface IBroadcastObject {
   bucket: string;
   key: string;
@@ -68,8 +94,9 @@ export class WSClient {
     this.info = info;
   }
 
-  public send(payload: string | Buffer) {
-    this.socket.send(payload);
+  // A string goes as a text message, a Buffer as binary unless binary is false.
+  public send(payload: string | Buffer, binary = typeof payload !== 'string') {
+    sendFramed(this.socket, typeof payload === 'string' ? prepareText(payload) : payload, binary);
   }
 }
 
@@ -330,9 +357,9 @@ export class WSAPI {
 
   // Send to one subscriber without letting a failure (e.g. a dead/poor socket)
   // abort the broadcast loop or propagate back into the datastore write path.
-  private safeSend(destination: WSClient, payload: string | Buffer) {
+  private safeSend(destination: WSClient, payload: Outgoing, binary: boolean) {
     try {
-      destination.send(payload);
+      destination.send(payload, binary);
       destination.info.events++;
     } catch (err) {
       logger.warn(`Failed to send to ws client (${destination.info.remoteAddress}): ${err && (err as Error).message ? (err as Error).message : err}`);
@@ -342,7 +369,7 @@ export class WSAPI {
   public wsBroadcastBinary(bucket: string, key: string, value: Buffer, originConnection: any) {
     this.subscriptions.forEachSubscriber(bucket, key, (destination) => {
       if (destination === originConnection) return;
-      this.safeSend(destination, value);
+      this.safeSend(destination, value, true);
     });
   }
 
@@ -361,22 +388,23 @@ export class WSAPI {
 
     // The payload only varies by whether `value` is included, so serialize at
     // most twice and reuse the strings across every matching subscriber.
-    let strWithValue: string | null = null;
-    let strWithoutValue: string | null = null;
+    let strWithValue: Outgoing | null = null;
+    let strWithoutValue: Outgoing | null = null;
 
     this.subscriptions.forEachSubscriber(bucket, key, (destination) => {
       if (destination === originConnection) return;
 
       const sendValue = destination.isReplication || destination.sendValues;
-      let payload: string;
+      let payload: Outgoing;
       if (sendValue) {
-        if (strWithValue === null) strWithValue = JSON.stringify({ ...base, value });
+        // encoded once, here, rather than once per subscriber
+        if (strWithValue === null) strWithValue = prepareText(JSON.stringify({ ...base, value }));
         payload = strWithValue;
       } else {
-        if (strWithoutValue === null) strWithoutValue = JSON.stringify(base);
+        if (strWithoutValue === null) strWithoutValue = prepareText(JSON.stringify(base));
         payload = strWithoutValue;
       }
-      this.safeSend(destination, payload);
+      this.safeSend(destination, payload, false);
     });
   }
 }

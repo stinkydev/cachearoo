@@ -81,7 +81,8 @@ class ReplicationClient {
         perMessageDeflate: false,
       });
     } catch (err) {
-      const message = (err instanceof Error) ? err.message : String(err);
+      // ws puts the whole address in an invalid-URL error, api-key included
+      const message = redactUri((err instanceof Error) ? err.message : String(err));
       logger.error(`Replication connect error for ${this.bucket.key}: ${message}`);
       this.setFailed(message);
       this.reconnect();
@@ -108,10 +109,11 @@ class ReplicationClient {
     // On a failed connect ws emits 'error' and then 'close'; 'close' reconnects.
     socket.on('error', (error) => {
       if (opened) {
-        logger.error(`ws client error ${error}`);
+        logger.error(`ws client error ${redactUri(String(error))}`);
       } else if (this.doReconnect) {
-        logger.error(`Replication connect error ${error.toString()}`);
-        this.setFailed(error.toString());
+        const message = redactUri(error.toString());
+        logger.error(`Replication connect error ${message}`);
+        this.setFailed(message);
       }
     });
 
@@ -235,7 +237,7 @@ function isTlsUri(uri: string): boolean {
 
 // URI safe for logs and status output (api-key value masked).
 function redactUri(uri: string): string {
-  return uri.replace(/([?&]api-key=)[^&]*/, '$1***');
+  return uri.replace(/([?&]api-key=)[^&\s]*/g, '$1***');
 }
 
 function disconnectIfOpen(key: string) {

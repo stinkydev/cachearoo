@@ -14,7 +14,8 @@ FROM node:24-slim
 
 WORKDIR /opt/cachearoo
 COPY --from=build /usr/opt/cachearoo/build/ ./
-RUN npm install --omit=dev --no-audit --no-fund
+# build/ has the lockfile (copy-assets.js), so this installs the tested versions
+RUN npm ci --omit=dev --no-audit --no-fund
 COPY config-linux.json ./config.json
 RUN mkdir -p /var/lib/cachearoo/buckets /var/log/cachearoo
 

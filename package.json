@@ -7,7 +7,7 @@
     "build": "npm run clean && npm run build-frontend && npm run build-backend && node copy-assets",
     "build-backend": "tsc",
     "build-frontend": "cd _admin && node build",
-    "package-win": "cd build && npm install --production && cd .. && node copy-win-assets && cd setup\\win && make-installer.bat",
+    "package-win": "cd build && npm ci --omit=dev && cd .. && node copy-win-assets && cd setup\\win && make-installer.bat",
     "package-deb": "setup/deb/build-deb.sh",
     "lint": "npm run lint:backend && npm run lint:admin",
     "lint:backend": "eslint src --max-warnings=0",
