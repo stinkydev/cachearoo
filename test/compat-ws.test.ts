@@ -97,9 +97,12 @@ describe('compat: WebSocket API', function () {
     const p = await c.op({ op: 'patch', bucket: 'w1', key: 'k', patch: [{ op: 'add', path: '/b', value: 2 }] });
     expect(p.value).to.deep.equal({ a: 1, b: 2 });
     await c.op({ op: 'write', bucket: 'w1', key: 'k2', value: { c: 3 } });
-    // The filter is a prefix compared with "greater than", so it skips a key equal to it.
+    // The filter is a prefix, and a key equal to it matches.
     const f = await c.op({ op: 'filter', bucket: 'w1', filter: 'k', keysOnly: true });
-    expect(f.value.map((o: any) => o.key)).to.deep.equal(['k2']);
+    expect(f.value.map((o: any) => o.key)).to.deep.equal(['k', 'k2']);
+    const exact = await c.op({ op: 'filter', bucket: 'w1', filter: 'k2' });
+    expect(exact.value.map((o: any) => o.key)).to.deep.equal(['k2']);
+    expect(exact.value[0].content).to.deep.equal({ c: 3 });
     const list = await c.op({ op: 'read', bucket: 'w1' });
     expect(list.value[0].content).to.deep.equal({ a: 1, b: 2 });
     await c.op({ op: 'remove', bucket: 'w1', key: 'k2' });
@@ -123,10 +126,19 @@ describe('compat: WebSocket API', function () {
 
     const w = await writer.op({ op: 'write', bucket: 'ev', key: 'k', value: { v: 1 } });
     const ev = await sub.next(m => m.bucket === 'ev');
-    expect(ev).to.have.keys('bucket', 'key', 'timestamp', 'value', 'originRequestId');
-    expect(ev).to.deep.include({ bucket: 'ev', key: 'k', value: { v: 1 }, originRequestId: w.id });
+    expect(ev).to.have.keys('bucket', 'key', 'timestamp', 'value', 'originRequestId', 'clientId');
+    expect(ev).to.deep.include({ bucket: 'ev', key: 'k', value: { v: 1 }, originRequestId: w.id, clientId: 'test-client' });
     expect(await writer.quiet()).to.deep.equal([]);
     expect(await other.quiet()).to.deep.equal([]);
+  });
+
+  it('leaves clientId out when the writer connected without an id', async () => {
+    const writer = await connect('');
+    const sub = await connect();
+    await sub.register([{ bucket: 'ev6', key: '*' }]);
+    await writer.op({ op: 'write', bucket: 'ev6', key: 'k', value: 1 });
+    const ev = await sub.next(m => m.bucket === 'ev6');
+    expect(ev).to.not.have.property('clientId');
   });
 
   it('broadcasts REST writes and deletes too', async () => {

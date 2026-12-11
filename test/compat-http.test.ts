@@ -149,6 +149,13 @@ describe('compat: REST API', function () {
     expect(all[0].content).to.deep.equal({ n: 1 });
     const filtered = JSON.parse((await api('GET', '/_data/lst?filter=a')).text);
     expect(filtered.map((o: any) => o.key)).to.deep.equal(['a1', 'a2']);
+    // a key equal to the filter matches it
+    const exact = JSON.parse((await api('GET', '/_data/lst?filter=a2')).text);
+    expect(exact.map((o: any) => o.key)).to.deep.equal(['a2']);
+    const exactKeys = JSON.parse((await api('GET', '/_data/lst?filter=a2&keysOnly=true')).text);
+    expect(exactKeys.map((o: any) => o.key)).to.deep.equal(['a2']);
+    const exactMeta = JSON.parse((await api('GET', '/_meta/lst?filter=b1')).text);
+    expect(exactMeta.map((o: any) => o.key)).to.deep.equal(['b1']);
     const keys = JSON.parse((await api('GET', '/_data/lst?keysOnly=true')).text);
     expect(keys[0]).to.have.keys('key', 'timestamp', 'size', 'expire');
     const meta = JSON.parse((await api('GET', '/_meta/lst')).text);
@@ -180,6 +187,15 @@ describe('compat: REST API', function () {
       const list = JSON.parse((await api('GET', `/_data/conc/${key}`)).text).list;
       expect(list.slice().sort((a: number, b: number) => a - b)).to.deep.equal(Array.from({ length: 25 }, (_, i) => i));
     }
+  });
+
+  it('saves a patch that replaces the whole value', async () => {
+    await api('PUT', '/_data/b1/root', { a: 1 });
+    const res = await api('PATCH', '/_data/b1/root', [{ op: 'replace', path: '', value: { b: 2 } }]);
+    expect(JSON.parse(res.text)).to.deep.equal({ b: 2 });
+    expect(JSON.parse((await api('GET', '/_data/b1/root')).text)).to.deep.equal({ b: 2 });
+    await api('PATCH', '/_data/b1/root', [{ op: 'add', path: '', value: [3] }]);
+    expect(JSON.parse((await api('GET', '/_data/b1/root')).text)).to.deep.equal([3]);
   });
 
   it('answers 500 for a patch that does not apply', async () => {

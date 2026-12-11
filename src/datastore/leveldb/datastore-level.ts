@@ -31,8 +31,9 @@ export class DataStoreLevel implements IDataStore {
 
   public async readBucketMetadata(bucket: IBucket, filter: string): Promise<any[]> {
     const objList: IDataStoreObjectMetaData[] = [];
+    // start at the first key that has the prefix, including the filter itself
     const opt = {
-      gt: filter,
+      gte: filter,
     };
 
     return await new Promise((resolve, reject) => {
@@ -65,8 +66,9 @@ export class DataStoreLevel implements IDataStore {
   public async list(bucket: IBucket, filter: string, keysOnly: boolean): Promise < IDataStoreObjectMetaData[] > {
     return await new Promise((resolve, reject) => {
       const objList: IDataStoreObjectMetaData[] = [];
+      // start at the first key that has the prefix, including the filter itself
       const opt = {
-        gt: filter,
+        gte: filter,
       };
 
       bucket.db.createReadStream(filter ? opt : null)

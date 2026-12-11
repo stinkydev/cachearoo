@@ -332,8 +332,10 @@ export class DataStore extends EventEmitter{
     const release = await keyLocks.acquire(lockName(bucketName, key));
     try {
       const obj = await storage.read(bucket, key);
+      // apply() changes obj.value in place, except when the patch replaces the
+      // whole value (path ""): then only its return value has the new one.
       const patched = jsonPatch.apply(obj.value, patch);
-      await storage.write(bucket, key, obj.value, null, null);
+      await storage.write(bucket, key, patched, null, null);
       this.doDataUpdateEvent(bucketName, key, patched, null, userdata, null, requestId);
       return removeDataFromReply ? {} : patched;
     } finally {
