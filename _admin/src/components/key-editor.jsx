@@ -175,7 +175,12 @@ export default class KeyEditor extends React.PureComponent {
     const {
       showing, key, jsonStatus, height, codeView,
     } = this.state;
-    const errormsg = jsonStatus !== '' ? <h4><Alert variant="danger">{jsonStatus}</Alert></h4> : '';
+    // A JSON parse error is several lines (where, an excerpt, a ^ pointer under
+    // the excerpt, what was expected); keep them, in a small fixed-width font,
+    // so the pointer lines up.
+    const errormsg = jsonStatus !== ''
+      ? <Alert variant="danger" className="json-status"><pre>{jsonStatus}</pre></Alert>
+      : '';
     return (
       <div>
         <Modal id="key-editor" animation={false} size="lg" keyboard={false} backdrop="static" show={showing} onHide={this.cancel} dialogAs={DraggableModalDialog}>
