@@ -18,8 +18,10 @@ const VIRTUAL_PATHS_CONFIG_NAME = '_virtual_paths_config';
 const keyLocks = new KeyedMutex();
 const bucketCreationSemaphore = new Mutex();
 
+// LevelDB keys are strings, so 1 and '1' name the same record (a WebSocket
+// request can send a number); they must take the same lock.
 function lockName(bucketName: string, key: string) {
-  return JSON.stringify([bucketName, key]);
+  return JSON.stringify([String(bucketName), String(key)]);
 }
 
 // not visible in bucket list etc

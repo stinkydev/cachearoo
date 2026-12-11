@@ -1,10 +1,36 @@
-// JSON Patch (RFC 6902), ported from json-patch 0.7.0 (MIT, Copyright (c)
-// Thomas Parslow / dharmafly), which Cachearoo used before. The port keeps
-// that package's behaviour on purpose, quirks included, so PATCH requests
-// give the same results and errors as before:
+// JSON Patch (RFC 6902), ported to TypeScript from json-patch 0.7.0
+// (https://github.com/bruth/jsonpatch-js), which Cachearoo used before. The
+// port keeps that package's behaviour on purpose, quirks included, so PATCH
+// requests give the same results and errors as before:
 // - apply() changes the document in place and returns it (or the new root);
 // - a single operation object is accepted as well as an array;
 // - error names and messages are the same.
+//
+// json-patch is distributed under this license, which applies to this port:
+//
+// Copyright (c) 2011-2014 Byron Ruth
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without modification,
+// are permitted provided that the following conditions are met:
+//
+//     1. Redistributions of source code must retain the above copyright notice,
+//        this list of conditions and the following disclaimer.
+//
+//     2. Redistributions in binary form must reproduce the above copyright
+//        notice, this list of conditions and the following disclaimer in the
+//        documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+// ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+// WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+// ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+// ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 export class JSONPatchError extends Error {
   constructor(message = 'JSON patch error') {
@@ -237,14 +263,18 @@ class TestOperation extends Operation {
 }
 
 class MoveOperation extends Operation {
-  public from: JSONPointer;
-  private noop = false;
+  // Both are set by initialize(), which the base constructor calls. They are
+  // declared only: a field initializer here would run after super() returns
+  // and undo what initialize() set.
+  declare public from: JSONPointer;
+  declare private noop: boolean;
 
   protected validate(patch: any) {
     if (!('from' in patch)) throw new InvalidPatchError("'from' member is required");
   }
 
   protected initialize(patch: any) {
+    this.noop = false;
     this.from = new JSONPointer(patch.from);
     const len = this.from.steps.length;
     let within = true;
