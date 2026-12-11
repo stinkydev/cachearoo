@@ -27,7 +27,7 @@ full license texts are reproduced in the "License texts" section.
 | @popperjs/core | 2.11.8 | MIT |
 | @react-aria/ssr | 3.10.1 | Apache-2.0 |
 | @react-types/shared | 3.35.0 | Apache-2.0 |
-| @remix-run/router | 1.23.3 | MIT |
+| @remix-run/router | 1.23.4 | MIT |
 | @restart/hooks | 0.4.16 | MIT |
 | @restart/hooks | 0.5.1 | MIT |
 | @restart/ui | 1.9.4 | MIT |
@@ -46,7 +46,7 @@ full license texts are reproduced in the "License texts" section.
 | aria-hidden | 1.2.6 | MIT |
 | async | 3.2.3 | MIT |
 | base64-js | 1.5.1 | MIT |
-| body-parser | 2.2.2 | MIT |
+| body-parser | 2.4.0 | MIT |
 | bootstrap | 5.3.8 | MIT |
 | buffer | 6.0.3 | MIT |
 | bufferutil | 4.0.5 | MIT |
@@ -64,11 +64,12 @@ full license texts are reproduced in the "License texts" section.
 | color-string | 2.1.4 | MIT |
 | content-disposition | 1.1.0 | MIT |
 | content-type | 1.0.5 | MIT |
+| content-type | 2.1.0 | MIT |
 | content-type | 2.0.0 | MIT |
 | cookie | 0.7.2 | MIT |
 | cookie-signature | 1.2.2 | MIT |
 | csstype | 3.2.3 | MIT |
-| d | 1.0.1 | ISC |
+| d | 1.0.2 | ISC |
 | debug | 4.4.3 | MIT |
 | debug | 2.6.9 | MIT |
 | deferred-leveldown | 7.0.0 | MIT |
@@ -83,11 +84,13 @@ full license texts are reproduced in the "License texts" section.
 | es-define-property | 1.0.1 | MIT |
 | es-errors | 1.3.0 | MIT |
 | es-object-atoms | 1.1.2 | MIT |
-| es5-ext | 0.10.53 | ISC |
+| es5-ext | 0.10.64 | ISC |
 | es6-iterator | 2.0.3 | MIT |
 | es6-symbol | 3.1.3 | ISC |
 | escape-html | 1.0.3 | MIT |
+| esniff | 2.0.1 | ISC |
 | etag | 1.8.1 | MIT |
+| event-emitter | 0.3.7 | ISC |
 | express | 5.2.1 | MIT |
 | ext | 1.6.0 | ISC |
 | fast-deep-equal | 3.1.3 | MIT |
@@ -105,7 +108,7 @@ full license texts are reproduced in the "License texts" section.
 | has-symbols | 1.1.0 | MIT |
 | hasown | 2.0.4 | MIT |
 | http-errors | 2.0.1 | MIT |
-| iconv-lite | 0.7.2 | MIT |
+| iconv-lite | 0.7.3 | MIT |
 | ieee754 | 1.2.1 | BSD-3-Clause |
 | inherits | 2.0.4 | ISC |
 | invariant | 2.2.4 | MIT |
@@ -141,16 +144,16 @@ full license texts are reproduced in the "License texts" section.
 | mime-db | 1.54.0 | MIT |
 | mime-types | 3.0.2 | MIT |
 | mobius1-selectr | 2.4.13 | MIT |
-| moment | 2.29.3 | MIT |
+| moment | 2.31.0 | MIT |
 | ms | 2.1.3 | MIT |
 | ms | 2.0.0 | MIT |
 | napi-macros | 2.0.0 | MIT |
 | negotiator | 1.0.0 | MIT |
-| next-tick | 1.0.0 | MIT |
+| next-tick | 1.1.0 | ISC |
 | node-gyp-build | 4.3.0 | MIT |
 | object-assign | 4.1.1 | MIT |
 | object-hash | 3.0.0 | MIT |
-| object-inspect | 1.13.4 | MIT |
+| object-inspect | 1.14.0 | MIT |
 | on-finished | 2.4.1 | MIT |
 | once | 1.4.0 | ISC |
 | one-time | 1.0.0 | MIT |
@@ -159,9 +162,9 @@ full license texts are reproduced in the "License texts" section.
 | picomodal | 3.0.0 | MIT |
 | prop-types | 15.8.1 | MIT |
 | prop-types-extra | 1.1.1 | MIT |
-| proxy-addr | 2.0.7 | MIT |
+| proxy-addr | 2.0.8 | MIT |
 | punycode | 2.1.1 | MIT |
-| qs | 6.15.2 | BSD-3-Clause |
+| qs | 6.17.2 | BSD-3-Clause |
 | queue-microtask | 1.2.3 | MIT |
 | range-parser | 1.2.1 | MIT |
 | raw-body | 3.0.2 | MIT |
@@ -173,8 +176,8 @@ full license texts are reproduced in the "License texts" section.
 | react-draggable | 4.4.5 | MIT |
 | react-is | 16.13.1 | MIT |
 | react-lifecycles-compat | 3.0.4 | MIT |
-| react-router | 6.30.4 | MIT |
-| react-router-dom | 6.30.4 | MIT |
+| react-router | 6.30.6 | MIT |
+| react-router-dom | 6.30.6 | MIT |
 | react-stately | 3.47.0 | Apache-2.0 |
 | react-transition-group | 4.4.5 | BSD-3-Clause |
 | readable-stream | 3.6.0 | MIT |
@@ -189,7 +192,7 @@ full license texts are reproduced in the "License texts" section.
 | send | 1.2.1 | MIT |
 | serve-static | 2.2.1 | MIT |
 | setprototypeof | 1.2.0 | ISC |
-| side-channel | 1.1.0 | MIT |
+| side-channel | 1.1.1 | MIT |
 | side-channel-list | 1.0.1 | MIT |
 | side-channel-map | 1.0.1 | MIT |
 | side-channel-weakmap | 1.0.2 | MIT |
@@ -200,8 +203,7 @@ full license texts are reproduced in the "License texts" section.
 | toidentifier | 1.0.1 | MIT |
 | triple-beam | 1.4.1 | MIT |
 | tslib | 2.8.1 | 0BSD |
-| type | 1.2.0 | ISC |
-| type | 2.5.0 | ISC |
+| type | 2.7.3 | ISC |
 | type-is | 2.1.0 | MIT |
 | typedarray-to-buffer | 3.1.5 | MIT |
 | uncontrollable | 7.2.1 | MIT |
@@ -1942,7 +1944,7 @@ Apache License
    limitations under the License.
 ```
 
-### @remix-run/router@1.23.3
+### @remix-run/router@1.23.4
 
 - License: MIT
 - Author: Remix Software <hello@remix.run>
@@ -2666,7 +2668,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### body-parser@2.2.2
+### body-parser@2.4.0
 
 - License: MIT
 - Homepage: expressjs/body-parser
@@ -3147,6 +3149,37 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
+### content-type@2.1.0
+
+- License: MIT
+- Author: Douglas Christopher Wilson <doug@somethingdoug.com>
+- Homepage: jshttp/content-type
+
+```
+(The MIT License)
+
+Copyright (c) 2015 Douglas Christopher Wilson
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
 ### content-type@2.0.0
 
 - License: MIT
@@ -3269,16 +3302,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### d@1.0.1
+### d@1.0.2
 
 - License: ISC
 - Author: Mariusz Nowak <medyk@medikoo.com> (http://www.medikoo.com/)
-- Homepage: git://github.com/medikoo/d
+- Homepage: medikoo/d
 
 ```
 ISC License
 
-Copyright (c) 2013-2019, Mariusz Nowak, @medikoo, medikoo.com
+Copyright (c) 2013-2024, Mariusz Nowak, @medikoo, medikoo.com
 
 Permission to use, copy, modify, and/or distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
@@ -3706,7 +3739,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### es5-ext@0.10.53
+### es5-ext@0.10.64
 
 - License: ISC
 - Author: Mariusz Nowak <medyk@medikoo.com> (http://www.medikoo.com/)
@@ -3715,7 +3748,7 @@ SOFTWARE.
 ```
 ISC License
 
-Copyright (c) 2011-2019, Mariusz Nowak, @medikoo, medikoo.com
+Copyright (c) 2011-2024, Mariusz Nowak, @medikoo, medikoo.com
 
 Permission to use, copy, modify, and/or distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
@@ -3816,6 +3849,30 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
+### esniff@2.0.1
+
+- License: ISC
+- Author: Mariusz Nowak <medyk@medikoo.com> (http://www.medikoo.com/)
+- Homepage: medikoo/esniff
+
+```
+ISC License
+
+Copyright (c) 2013-2024, Mariusz Nowak, @medikoo, medikoo.com
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
+
 ### etag@1.8.1
 
 - License: MIT
@@ -3844,6 +3901,30 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### event-emitter@0.3.7
+
+- License: ISC
+- Author: Mariusz Nowak <medyk@medikoo.com> (http://www.medikoo.com/)
+- Homepage: https://github.com/medikoo/event-emitter
+
+```
+ISC License
+
+Copyright (c) 2012-2026, Mariusz Nowak, @medikoo, medikoo.com
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ### express@5.2.1
@@ -4351,7 +4432,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### iconv-lite@0.7.2
+### iconv-lite@0.7.3
 
 - License: MIT
 - Author: Alexander Shtuchkin <ashtuchkin@gmail.com>
@@ -5476,14 +5557,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### moment@2.29.3
+### moment@2.31.0
 
 - License: MIT
-- Author: Iskren Ivov Chernev <iskren.chernev@gmail.com> (https://github.com/ichernev)
 - Homepage: https://momentjs.com
 
 ```
-Copyright (c) JS Foundation and other contributors
+Copyright (c) OpenJS Foundation and other contributors
 
 Permission is hereby granted, free of charge, to any person
 obtaining a copy of this software and associated documentation
@@ -5627,34 +5707,28 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### next-tick@1.0.0
+### next-tick@1.1.0
 
-- License: MIT
+- License: ISC
 - Author: Mariusz Nowak <medyk@medikoo.com> (http://www.medikoo.com/)
 - Homepage: git://github.com/medikoo/next-tick
 
 ```
-The MIT License
+ISC License
 
-Copyright (C) 2012-2016 Mariusz Nowak 
+Copyright (c) 2012-2020, Mariusz Nowak, @medikoo, medikoo.com
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ### node-gyp-build@4.3.0
@@ -5747,7 +5821,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### object-inspect@1.13.4
+### object-inspect@1.14.0
 
 - License: MIT
 - Author: James Halliday
@@ -6012,7 +6086,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### proxy-addr@2.0.7
+### proxy-addr@2.0.8
 
 - License: MIT
 - Author: Douglas Christopher Wilson <doug@somethingdoug.com>
@@ -6051,7 +6125,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 _No license file shipped in the package. Declared license: MIT._
 
-### qs@6.15.2
+### qs@6.17.2
 
 - License: BSD-3-Clause
 - Homepage: https://github.com/ljharb/qs
@@ -6595,7 +6669,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### react-router@6.30.4
+### react-router@6.30.6
 
 - License: MIT
 - Author: Remix Software <hello@remix.run>
@@ -6627,7 +6701,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### react-router-dom@6.30.4
+### react-router-dom@6.30.6
 
 - License: MIT
 - Author: Remix Software <hello@remix.run>
@@ -7321,7 +7395,7 @@ OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### side-channel@1.1.0
+### side-channel@1.1.1
 
 - License: MIT
 - Author: Jordan Harband <ljharb@gmail.com>
@@ -7665,7 +7739,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### type@1.2.0
+### type@2.7.3
 
 - License: ISC
 - Author: Mariusz Nowak <medyk@medikoo.com> (https://www.medikoo.com/)
@@ -7674,31 +7748,7 @@ PERFORMANCE OF THIS SOFTWARE.
 ```
 ISC License
 
-Copyright (c) 2019, Mariusz Nowak, @medikoo, medikoo.com
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
-AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
-OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-PERFORMANCE OF THIS SOFTWARE.
-```
-
-### type@2.5.0
-
-- License: ISC
-- Author: Mariusz Nowak <medyk@medikoo.com> (https://www.medikoo.com/)
-- Homepage: medikoo/type
-
-```
-ISC License
-
-Copyright (c) 2019-2020, Mariusz Nowak, @medikoo, medikoo.com
+Copyright (c) 2019-2024, Mariusz Nowak, @medikoo, medikoo.com
 
 Permission to use, copy, modify, and/or distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
