@@ -122,6 +122,8 @@ for (const { ecosystem, dir } of projects) {
   try {
     lsJson = execFileSync('npm', ['ls', '--omit=dev', '--all', '--json'], {
       cwd: dir,
+      // on Windows npm is npm.cmd, which Node only starts through a shell
+      shell: process.platform === 'win32',
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     });
@@ -140,6 +142,18 @@ for (const { ecosystem, dir } of projects) {
     components.push(componentFor(nv, installed.get(nv), ecosystem));
     counts[ecosystem]++;
   }
+}
+
+// Code copied or ported into this repository, which no package.json lists
+// (see third_party/README.md). It ships in the backend.
+const vendored = JSON.parse(readFileSync(join(repoRoot, 'third_party', 'vendored.json'), 'utf8'));
+for (const v of vendored) {
+  const component = componentFor(`${v.name}@${v.version}`, v.license, 'backend');
+  if (v.includedAs) component.properties.push({ name: 'cachearoo:included-as', value: v.includedAs });
+  if (seen.has(component.purl)) continue;
+  seen.add(component.purl);
+  components.push(component);
+  counts.backend = (counts.backend || 0) + 1;
 }
 
 // `npm ls` exits non-zero on tree problems but still prints JSON; we ignore the
