@@ -2,6 +2,7 @@
 export interface IDataStoreObject {
   timestamp: string;
   value: any;
+  expire?: string;
 }
 
 export interface IDataStoreObjectMetaData {
