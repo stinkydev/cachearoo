@@ -6,6 +6,7 @@ import * as net from 'net';
 import * as crypto from 'crypto';
 import WebSocket = require('ws');
 import { api, raw, startServer, waitFor, deviceId, TestClient, API_KEY } from './helpers/server';
+import { timing as replicationTiming } from '../src/replication-client';
 
 function binaryEvent(bucket: string, key: string, apiKey: string, size = 200): Buffer {
   const buf = Buffer.alloc(size);
@@ -421,6 +422,15 @@ describe('compat: replication client', function () {
     expect(status.status.replicationConnected).to.equal(true);
   });
 
+  it('keeps the connection when another bucket\'s config is written', async () => {
+    const before = connections.length;
+    const current = connections[connections.length - 1].ws;
+    await api('PUT', '/_data/_bucket_config/unrelated', { anything: 1 });
+    await new Promise(r => setTimeout(r, 300));
+    expect(connections.length).to.equal(before);
+    expect(current.readyState).to.equal(WebSocket.OPEN);
+  });
+
   it('reconnects after the master drops the connection', async () => {
     const before = connections.length;
     connections[connections.length - 1].ws.close();
@@ -449,5 +459,52 @@ describe('compat: replication client', function () {
     } finally {
       await api('PUT', '/_data/_bucket_config/badrepl', { replication: false });
     }
+  });
+});
+
+describe('compat: replication client keepalive', function () {
+  this.timeout(15000);
+  let master: WebSocket.Server;
+  let httpServer: http.Server;
+  let masterPort: number;
+  const saved = { ...replicationTiming };
+  const connections: WebSocket[] = [];
+
+  before(async () => {
+    await startServer();
+    Object.assign(replicationTiming, { keepaliveInterval: 200, keepaliveGracePeriod: 200, keepaliveCheck: 25, reconnectDelay: 200 });
+    httpServer = http.createServer();
+    // A master that never answers pings, like one whose pong is stuck behind a long sync.
+    master = new WebSocket.Server({ server: httpServer, autoPong: false });
+    master.on('connection', ws => connections.push(ws));
+    await new Promise<void>(resolve => httpServer.listen(0, '127.0.0.1', () => resolve()));
+    masterPort = (httpServer.address() as any).port;
+  });
+
+  after(async () => {
+    await api('PUT', '/_data/_bucket_config/replslow', { replication: false });
+    Object.assign(replicationTiming, saved);
+    master.close();
+    httpServer.close();
+  });
+
+  it('stays connected through a long bucket sync, and reconnects once the master falls silent', async () => {
+    await api('PUT', '/_data/_bucket_config/replslow', { replication: true, replicationURI: `ws://127.0.0.1:${masterPort}/` });
+    const ws = await waitFor(async () => connections[0], 5000, 'replication connect');
+
+    // about 1.5 s of sending, while the keepalive allows 0.4 s without a pong
+    const sync = Buffer.from(JSON.stringify({ bucket: 'replslow', data: [{ key: 'x', content: { s: 'y'.repeat(30000) }, timestamp: new Date().toISOString() }] }));
+    const pieces = 15;
+    const size = Math.ceil(sync.length / pieces);
+    for (let i = 0; i < pieces; i += 1) {
+      ws.send(sync.subarray(i * size, (i + 1) * size), { binary: false, fin: i === pieces - 1 });
+      await new Promise(r => setTimeout(r, 100));
+      expect(ws.readyState, `dropped after ${i + 1} of ${pieces} pieces`).to.equal(WebSocket.OPEN);
+    }
+    await waitFor(async () => (await api('GET', '/_data/replslow/x')).status === 200, 3000, 'synced key');
+    expect(connections).to.have.length(1);
+
+    // Silent from now on, and still no pongs: the client drops and reconnects.
+    await waitFor(async () => connections.length > 1, 5000, 'reconnect');
   });
 });

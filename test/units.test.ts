@@ -1,5 +1,7 @@
 import { expect } from 'chai';
 import * as http from 'http';
+import * as net from 'net';
+import * as crypto from 'crypto';
 import WebSocket = require('ws');
 import { SubscriptionIndex } from '../src/api/ws/subscriptions';
 import { KeyedMutex, Mutex } from '../src/mutex';
@@ -171,6 +173,36 @@ describe('WebSocket keepalive', function () {
     await new Promise(resolve => ws.once('open', resolve));
     return ws;
   };
+
+  it('keeps a client that is still sending a long message, though it does not answer pings', async () => {
+    // A raw client that never answers pings, like one whose pong is stuck
+    // behind its own upload. It sends one text message in many fragments.
+    const sock = net.connect(port, '127.0.0.1');
+    let closed = false;
+    sock.on('close', () => { closed = true; });
+    let received = Buffer.alloc(0);
+    sock.on('data', (d) => { received = Buffer.concat([received, d]); });
+    sock.write(`GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
+      + `Sec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+    await waitFor(async () => received.includes('\r\n\r\n'), 2000, 'handshake');
+    const frame = (opcode: number, fin: boolean, text: string) => {
+      const payload = Buffer.from(text);
+      const mask = crypto.randomBytes(4);
+      return Buffer.concat([Buffer.from([(fin ? 0x80 : 0) | opcode, 0x80 | payload.length]), mask,
+        Buffer.from(payload.map((b, i) => b ^ mask[i % 4]))]);
+    };
+    const message = JSON.stringify({ msg: 'ping', padding: 'x'.repeat(100) });
+    const pieces = message.match(/.{1,8}/g);
+    // about 1.2 s of sending, while the keepalive allows 0.2 s of silence
+    for (let i = 0; i < pieces.length; i += 1) {
+      sock.write(frame(i === 0 ? 1 : 0, i === pieces.length - 1, pieces[i]));
+      await new Promise(r => setTimeout(r, 1200 / pieces.length));
+      expect(closed, `dropped after ${i + 1} of ${pieces.length} fragments`).to.equal(false);
+    }
+    await waitFor(async () => received.includes('pong'), 2000, 'pong for the whole message');
+    // Once it stops sending, it is dropped.
+    await waitFor(async () => closed, 2000, 'drop after silence');
+  });
 
   it('drops a client that does not answer pings, and keeps one that does', async () => {
     const silent = await open({ autoPong: false });

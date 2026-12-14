@@ -3,16 +3,23 @@ import { DataStore } from './datastore/datastore';
 import { IBucket } from './datastore/idatastore';
 import { getDeviceId } from './device-id';
 import { logger } from './logger';
-const reconnectDelay = 5000;
-// Ping the master after this long without hearing from it, and drop the
-// connection if it still says nothing within the grace period.
-const keepaliveInterval = 5000;
-const keepaliveGracePeriod = 10000;
+// Ping the master after keepaliveInterval without hearing from it, and drop
+// the connection if it still says nothing within keepaliveGracePeriod. Any
+// bytes from the master count, not just whole messages: during a long bucket
+// sync its pong waits behind the data. Exported so tests can shorten them.
+export const timing = {
+  reconnectDelay: 5000,
+  keepaliveInterval: 5000,
+  keepaliveGracePeriod: 10000,
+  keepaliveCheck: 1000,
+};
 const maxMessageSize = 128 * 1024 * 1024;
 const clients = new Map<string, ReplicationClient>();
 
 class ReplicationClient {
   public uri: string;
+  // what the connection was made from; see replicationSetup()
+  public setup: string;
   private safeUri: string;
   private socket: WebSocket | null = null;
 
@@ -90,9 +97,14 @@ class ReplicationClient {
     }
     this.socket = socket;
     let opened = false;
+    let raw: NodeJS.EventEmitter | null = null;
+    socket.once('upgrade', (res) => { raw = res.socket; });
 
     socket.on('open', () => {
       opened = true;
+      // Any bytes from the master show it is there: a frame of a long sync, a
+      // pong, anything. (By 'open', ws has attached its own reader.)
+      if (raw) raw.on('data', () => this.seen());
       logger.info(`Replication connected for ${this.bucket.key} to ${this.safeUri}`);
       this.bucket.status.replicationConnected = true;
       this.bucket.status.replicationStatus = `connected to ${this.safeUri}`;
@@ -130,15 +142,7 @@ class ReplicationClient {
       this.reconnect();
     });
 
-    const seen = () => {
-      this.lastSeen = Date.now();
-      this.pingSentAt = 0;
-    };
-    socket.on('ping', seen);
-    socket.on('pong', seen);
-
     socket.on('message', (data: WebSocket.RawData, isBinary: boolean) => {
-      seen();
       if (isBinary) return;
       const text = data.toString();
       try {
@@ -154,6 +158,11 @@ class ReplicationClient {
     });
   }
 
+  private seen() {
+    this.lastSeen = Date.now();
+    this.pingSentAt = 0;
+  }
+
   private startKeepalive(socket: WebSocket) {
     this.stopKeepalive();
     this.lastSeen = Date.now();
@@ -161,15 +170,15 @@ class ReplicationClient {
     this.keepaliveTimer = setInterval(() => {
       const now = Date.now();
       if (this.pingSentAt === 0) {
-        if (now - this.lastSeen >= keepaliveInterval) {
+        if (now - this.lastSeen >= timing.keepaliveInterval) {
           this.pingSentAt = now;
           socket.ping();
         }
-      } else if (now - this.pingSentAt >= keepaliveGracePeriod) {
+      } else if (now - this.pingSentAt >= timing.keepaliveGracePeriod) {
         logger.warn(`Replication master ${this.safeUri} did not answer keepalive, reconnecting`);
         socket.terminate();
       }
-    }, 1000);
+    }, timing.keepaliveCheck);
     this.keepaliveTimer.unref();
   }
 
@@ -193,8 +202,8 @@ class ReplicationClient {
       return;
     }
     if (this.reconnectTimer) return;
-    logger.info('reconnecting in 5000ms');
-    this.reconnectTimer = setTimeout(() => { this.tryConnect(); }, reconnectDelay);
+    logger.info(`reconnecting in ${timing.reconnectDelay}ms`);
+    this.reconnectTimer = setTimeout(() => { this.tryConnect(); }, timing.reconnectDelay);
   }
 }
 
@@ -203,7 +212,9 @@ export function initReplicationClients(buckets, datastore: DataStore) {
     if ((buckets[i].config.replication === true) && (!buckets[i].config.disabled)) {
       const client = clients.get(buckets[i].key);
       if (client) {
-        if (buckets[i].config.replicationURI === client.uri) continue;
+        // Any bucket config write lands here for every bucket; keep a
+        // connection unless its own URI or API key changed.
+        if (client.setup === replicationSetup(buckets[i])) continue;
         killWebSocket(buckets[i].key);
       }
       setupWebSocket(buildReplicationUri(buckets[i]), buckets[i], (replObj) => {
@@ -213,6 +224,12 @@ export function initReplicationClients(buckets, datastore: DataStore) {
       killWebSocket(buckets[i].key);
     }
   }
+}
+
+// What a bucket's replication connection is made from. client.uri can't be
+// compared with the configured URI: it has ?id=... (and maybe api-key) added.
+function replicationSetup(bucket: IBucket): string {
+  return JSON.stringify([bucket.config.replicationURI, bucket.config.apiKey ?? null]);
 }
 
 // Master connection URI: device id always; api-key only when the bucket is
@@ -250,6 +267,7 @@ function disconnectIfOpen(key: string) {
 function setupWebSocket(uri, bucket: IBucket, callback) {
   disconnectIfOpen(bucket.key);
   const client = new ReplicationClient(uri, bucket, callback);
+  client.setup = replicationSetup(bucket);
   clients.set(bucket.key, client);
   client.connect();
 }

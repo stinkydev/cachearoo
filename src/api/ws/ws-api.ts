@@ -14,7 +14,9 @@ const MAX_OBJ_SIZE = 1024 * 1024 * 128;
 
 // A client that sends nothing for KEEPALIVE_INTERVAL is pinged, and dropped
 // if it still sends nothing (not even the pong) within KEEPALIVE_GRACE.
-// These are the defaults of the 'websocket' package the server used before.
+// Any bytes from the client count, not just whole messages: during a long
+// upload its pong waits behind the data. These are the defaults, and the
+// behaviour, of the 'websocket' package the server used before.
 const KEEPALIVE_INTERVAL = 20000;
 const KEEPALIVE_GRACE = 10000;
 
@@ -206,10 +208,10 @@ export class WSAPI {
       rejectUpgrade(socket, 403, 'Forbidden');
       return;
     }
-    this.wsServer.handleUpgrade(req, socket, head, ws => this.onConnection(ws, req));
+    this.wsServer.handleUpgrade(req, socket, head, ws => this.onConnection(ws, req, socket));
   }
 
-  private onConnection(socket: WebSocket, request: IncomingMessage) {
+  private onConnection(socket: WebSocket, request: IncomingMessage, raw: Duplex) {
     const connection = new WSClient(socket, {
       clientId: queryParam(request.url, 'id'),
       bytesSent: 0,
@@ -228,15 +230,14 @@ export class WSAPI {
       logger.error(`Could not send device id: ${e.message}`);
     }
 
-    const seen = () => {
+    // Any bytes from the client show it is there: a frame of a long message,
+    // a pong, anything. (ws has already attached its own reader.)
+    raw.on('data', () => {
       connection.lastSeen = Date.now();
       connection.pingSentAt = 0;
-    };
-    socket.on('pong', seen);
-    socket.on('ping', seen);
+    });
 
     socket.on('message', (data: RawData, isBinary: boolean) => {
-      seen();
       // binaryType is the default 'nodebuffer', so data is a Buffer
       const buffer = Buffer.isBuffer(data) ? data : Buffer.concat(Array.isArray(data) ? data : [Buffer.from(data)]);
       if (isBinary) {
