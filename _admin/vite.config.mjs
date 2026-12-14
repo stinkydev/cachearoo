@@ -23,7 +23,7 @@ export default defineConfig({
     // Off by default so release artifacts don't ship source maps; opt in for
     // debugging a production build with BUILD_SOURCEMAP=true.
     sourcemap: process.env.BUILD_SOURCEMAP === 'true',
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         entryFileNames: 'bundle.js',
         chunkFileNames: 'assets/[name]-[hash].js',
