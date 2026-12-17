@@ -117,11 +117,11 @@ jobs:
           name: ubuntu-package
           path: ./ubuntu/
 
+      # gh, not marvinpinto/action-automatic-releases: that action is no
+      # longer maintained and crashes now that GitHub runs it on Node 24.
       - name: Release
-        uses: "marvinpinto/action-automatic-releases@latest"
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: false
-          files: |
-            ./windows/*.exe
-            ./ubuntu/*.deb
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ./windows/*.exe ./ubuntu/*.deb \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

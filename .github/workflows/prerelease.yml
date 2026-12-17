@@ -117,13 +117,15 @@ jobs:
           name: ubuntu-package
           path: ./ubuntu/
 
+      # gh, not marvinpinto/action-automatic-releases: that action is no
+      # longer maintained and crashes now that GitHub runs it on Node 24.
+      # Replace the "latest" release and move its tag to this commit.
       - name: Pre-release
-        uses: "marvinpinto/action-automatic-releases@latest"
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "latest"
-          prerelease: true
-          title: "Development Build"
-          files: |
-            ./windows/*.exe
-            ./ubuntu/*.deb
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          git push --delete origin refs/tags/latest || true
+          gh release create latest ./windows/*.exe ./ubuntu/*.deb \
+            --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Development Build" --notes "Development build of $GITHUB_SHA"
