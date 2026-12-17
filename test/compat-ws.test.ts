@@ -150,6 +150,18 @@ describe('compat: WebSocket API', function () {
     expect(err.message).to.equal('HTTP 403');
   });
 
+  it('survives a client that resets the connection it was turned away on', async () => {
+    const sock = net.connect(await startServer(), '127.0.0.1');
+    sock.on('error', () => {});
+    sock.write(`GET /?id=${deviceId()} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
+      + `Sec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+    const reply = await new Promise<string>(resolve => sock.once('data', d => resolve(d.toString())));
+    expect(reply).to.match(/^HTTP\/1\.1 403/);
+    sock.resetAndDestroy();
+    await new Promise(r => setTimeout(r, 200));
+    expect((await api('GET', '/_ping')).status).to.equal(200);
+  });
+
   it('sends large messages in frames of at most 16 KiB, as before', async () => {
     // Clients built on the 'websocket' package refuse a frame over 1 MiB.
     const big = { s: 'x'.repeat(100000), multibyte: 'åäö€'.repeat(5000) };
@@ -435,6 +447,31 @@ describe('compat: replication client', function () {
     const before = connections.length;
     connections[connections.length - 1].ws.close();
     await waitFor(async () => connections.length > before, 9000, 'reconnect');
+  });
+
+  it('resyncs a bucket that is deleted and re-created with the same config', async () => {
+    const config = { replication: true, replicationURI: `ws://127.0.0.1:${masterPort}/`, apiKey: 'master-key' };
+    await api('PUT', '/_data/_bucket_config/repl', config);
+    const before = connections.length;
+    expect((await api('DELETE', '/_data/_bucket_config/repl')).status).to.be.below(300);
+    await api('PUT', '/_data/_bucket_config/repl', config);
+    // a new connection registers, so the master sends the whole bucket again
+    const conn = await waitFor(async () => connections.slice(before).find(c => c.messages.length > 0), 5000, 'reconnect');
+    expect(conn.messages[0].msg).to.equal('register-replication-client');
+    conn.ws.send(JSON.stringify({ bucket: 'repl', data: [{ key: 'again', content: { n: 3 }, timestamp: new Date().toISOString() }] }));
+    await waitFor(async () => (await api('GET', '/_data/repl/again')).status === 200, 3000, 'resynced key');
+    await waitFor(async () => JSON.parse((await api('GET', '/_data/_bucket_config/repl')).text).status.replicationConnected === true,
+      3000, 'status on the new bucket');
+  });
+
+  it('resyncs a bucket when it moves to or from memory', async () => {
+    const config = { replication: true, replicationURI: `ws://127.0.0.1:${masterPort}/`, apiKey: 'master-key' };
+    const before = connections.length;
+    await api('PUT', '/_data/_bucket_config/repl', { ...config, persistenceDisabled: true });
+    await waitFor(async () => connections.slice(before).find(c => c.messages.length > 0), 5000, 'reconnect');
+    const after = connections.length;
+    await api('PUT', '/_data/_bucket_config/repl', config);
+    await waitFor(async () => connections.slice(after).find(c => c.messages.length > 0), 5000, 'reconnect');
   });
 
   it('disconnects when replication is turned off', async () => {

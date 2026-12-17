@@ -33,7 +33,7 @@ class ReplicationClient {
 
   private callback;
 
-  private bucket: IBucket;
+  public readonly bucket: IBucket;
 
   public get status() { return this._status }
   public get connected() { return this._connected }
@@ -213,8 +213,10 @@ export function initReplicationClients(buckets, datastore: DataStore) {
       const client = clients.get(buckets[i].key);
       if (client) {
         // Any bucket config write lands here for every bucket; keep a
-        // connection unless its own URI or API key changed.
-        if (client.setup === replicationSetup(buckets[i])) continue;
+        // connection unless its setup changed or the bucket was deleted and
+        // re-created (a new bucket object). Connecting again makes the master
+        // send the whole bucket, which those cases need.
+        if (client.bucket === buckets[i] && client.setup === replicationSetup(buckets[i])) continue;
         killWebSocket(buckets[i].key);
       }
       setupWebSocket(buildReplicationUri(buckets[i]), buckets[i], (replObj) => {
@@ -226,10 +228,13 @@ export function initReplicationClients(buckets, datastore: DataStore) {
   }
 }
 
-// What a bucket's replication connection is made from. client.uri can't be
-// compared with the configured URI: it has ?id=... (and maybe api-key) added.
+// What a bucket's replication connection is made from, plus where its data
+// is kept: a bucket moved to or from memory starts empty and needs the
+// master's full sync. client.uri can't be compared with the configured URI:
+// it has ?id=... (and maybe api-key) added.
 function replicationSetup(bucket: IBucket): string {
-  return JSON.stringify([bucket.config.replicationURI, bucket.config.apiKey ?? null]);
+  return JSON.stringify([bucket.config.replicationURI, bucket.config.apiKey ?? null,
+    !!bucket.config.persistenceDisabled]);
 }
 
 // Master connection URI: device id always; api-key only when the bucket is

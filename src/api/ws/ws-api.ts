@@ -134,7 +134,13 @@ function queryParam(url: string | undefined, name: string): string | undefined {
   }
 }
 
+// Node takes the HTTP server's 'error' listener off the socket before it
+// emits 'upgrade', so add one: a client that resets the connection would
+// otherwise crash the process. Destroy the socket once the reply is written,
+// as ws does, so a client that never closes its side can't hold it open.
 function rejectUpgrade(socket: Duplex, status: number, reason: string) {
+  socket.on('error', () => socket.destroy());
+  socket.once('finish', () => socket.destroy());
   socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
 }
 
