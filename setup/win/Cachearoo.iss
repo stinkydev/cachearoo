@@ -24,6 +24,14 @@ Source: "ServiceExe.exe"; DestDir: "{app}"
 Source: "Cachearoo.ini"; DestDir: "{app}"
 Source: "node.exe"; DestDir: "{app}"
 
+; Up to 1.0.17 the server came as compiled files under app\ with a
+; node_modules folder. The bundled app\app.js needs neither: remove them, so an
+; upgrade doesn't leave the old files behind.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\node_modules"
+Type: filesandordirs; Name: "{app}\app"
+Type: files; Name: "{app}\package-lock.json"
+
 [Dirs]
 Name: "{app}\logs"
 
