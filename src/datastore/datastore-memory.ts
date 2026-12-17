@@ -18,7 +18,7 @@ export class DataStoreInMemory implements IDataStore {
     const bkt = this.getBucket(bucket.key);
     const val = bkt.get(key);
     if (!val) throw new StoreError(NOT_FOUND, `Key ${key} not found in ${bucket.key}`);
-    return { value: val.content, timestamp: val.timestamp };
+    return { value: val.content, timestamp: val.timestamp, expire: val.expire };
   }
 
   public async list(bucket: IBucket, filter: string, keysOnly: boolean): Promise<IDataStoreObjectMetaData[]> {

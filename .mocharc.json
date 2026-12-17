@@ -1,0 +1,7 @@
+{
+  "node-option": ["no-experimental-strip-types"],
+  "require": ["./test/env.js", "ts-node/register"],
+  "extension": ["ts"],
+  "spec": ["test/**/*.test.ts"],
+  "exit": true
+}

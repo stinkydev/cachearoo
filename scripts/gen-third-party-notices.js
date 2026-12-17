@@ -136,6 +136,7 @@ function render(pkgs) {
     lines.push('');
     lines.push(`- License: ${p.license}`);
     if (p.author) lines.push(`- Author: ${p.author}`);
+    if (p.includedAs) lines.push(`- Included as: ${p.includedAs}`);
     if (p.homepage) lines.push(`- Homepage: ${String(p.homepage).replace(/^git\+/, '').replace(/\.git$/, '')}`);
     lines.push('');
     if (p.licenseText) {
@@ -151,6 +152,21 @@ function render(pkgs) {
   return lines.join('\n');
 }
 
-const pkgs = collect();
+// Code copied or ported into this repository, which no package.json lists
+// (see third_party/README.md).
+function collectVendored() {
+  const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'third_party', 'vendored.json'), 'utf8'));
+  return list.map((v) => ({
+    name: v.name,
+    version: v.version,
+    license: v.license,
+    author: v.author || null,
+    homepage: v.homepage || null,
+    includedAs: v.includedAs || null,
+    licenseText: fs.readFileSync(path.join(ROOT, v.licenseFile), 'utf8').trim(),
+  }));
+}
+
+const pkgs = [...collect(), ...collectVendored()].sort((a, b) => a.name.localeCompare(b.name));
 fs.writeFileSync(OUT, render(pkgs));
 console.log(`Wrote ${OUT} with ${pkgs.length} bundled packages.`);

@@ -186,6 +186,7 @@ export class Cachearoo {
 
   public release() {
     // close all listeners, used for test suite to exit properly
+    this.ws.close();
     this.server.close();
     clearInterval(this.reqPerSecHandle);
     this.datastore.removeAllListeners();

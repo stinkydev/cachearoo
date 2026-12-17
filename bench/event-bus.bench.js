@@ -41,7 +41,15 @@ function makeClient(registeredEvents, { isReplication = false, sendValues = true
 
 function newApi(clients) {
   const ws = new WSAPI({}); // datastore is only stored, never used by broadcast
-  ws.wsClients = clients;   // private field, injected for benchmarking
+  if (typeof ws.register === 'function') {
+    // subscriptions are indexed; register each fake client like a real one
+    for (const c of clients) {
+      const { isReplication } = c;
+      ws.register(c, c.registeredEvents, isReplication);
+    }
+  } else {
+    ws.wsClients = clients; // older WSAPI scanned this array; private, injected
+  }
   return ws;
 }
 
@@ -105,7 +113,14 @@ bench('dup-reg 500 clients', {
   run: (ws) => ws.wsBroadcastChange('b', 'k', SMALL, false, null, '2026-01-01T00:00:00Z'),
 });
 
-// 6. Binary broadcast fan-out.
+// 6. Sparse: 1000 clients, each subscribed to its own key; each event matches one.
+bench('sparse 1000 clients / own key', {
+  clients: Array.from({ length: 1000 }, (_, i) => makeClient([{ bucket: 'b', key: 'k' + i }])),
+  events: 200000,
+  run: (ws, i) => ws.wsBroadcastChange('b', 'k' + (i % 1000), SMALL, false, null, '2026-01-01T00:00:00Z'),
+});
+
+// 7. Binary broadcast fan-out.
 const buf = Buffer.alloc(4096, 7);
 bench('binary fanout-1000 wildcard', {
   clients: Array.from({ length: 1000 }, () => makeClient(star())),

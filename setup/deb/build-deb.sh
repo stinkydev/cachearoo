@@ -5,7 +5,7 @@ set -e
 
 VERSION=$(node version.js)
 PACKAGE_DIR="setup/deb"
-NODE_VERSION="24.0.0"  # Use the same version as in your workflows
+NODE_VERSION="24.24.0"  # keep in step with setup/win/make-installer.bat
 
 echo "Building Cachearoo Debian package version $VERSION"
 
@@ -28,7 +28,7 @@ rmdir "$PACKAGE_DIR/opt/cachearoo/app_temp"
 
 # Copy the production node_modules
 cd build
-npm install --production --silent
+npm ci --omit=dev --silent
 cd ..
 cp -r build/node_modules "$PACKAGE_DIR/opt/cachearoo/"
 
@@ -44,7 +44,14 @@ NODE_URL="https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.t
 echo "Downloading Node.js $NODE_VERSION..."
 
 # Download and extract Node.js
-curl -L "$NODE_URL" -o /tmp/node.tar.xz
+curl -fL "$NODE_URL" -o /tmp/node.tar.xz
+# Check it against the SHA-256 list nodejs.org publishes for the release
+EXPECTED_SHA=$(curl -fsL "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" | awk -v f="node-v$NODE_VERSION-linux-x64.tar.xz" '$2 == f { print $1 }')
+ACTUAL_SHA=$(sha256sum /tmp/node.tar.xz | awk '{ print $1 }')
+if [ -z "$EXPECTED_SHA" ] || [ "$EXPECTED_SHA" != "$ACTUAL_SHA" ]; then
+  echo "Checksum mismatch for Node.js $NODE_VERSION: expected '$EXPECTED_SHA', got '$ACTUAL_SHA'" >&2
+  exit 1
+fi
 tar -xf /tmp/node.tar.xz -C /tmp/
 cp "/tmp/node-v$NODE_VERSION-linux-x64/bin/node" "$PACKAGE_DIR/opt/cachearoo/node"
 rm -rf /tmp/node-v$NODE_VERSION-linux-x64 /tmp/node.tar.xz
