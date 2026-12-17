@@ -23,7 +23,16 @@ $sums = (Invoke-WebRequest -Uri "$base/SHASUMS256.txt" -UseBasicParsing).Content
 $line = ($sums -split "`n") | Where-Object { $_ -match '\s+win-x64/node\.exe\s*$' } | Select-Object -First 1
 if (-not $line) { throw "No checksum for win-x64/node.exe in SHASUMS256.txt" }
 $expected = ($line -split '\s+')[0].ToLower()
-$actual = (Get-FileHash -Algorithm SHA256 $tmp).Hash.ToLower()
+# Hash with .NET, not Get-FileHash: on GitHub's Windows runners, Windows
+# PowerShell started from a pwsh step inherits pwsh's module path and can't
+# load the module Get-FileHash comes from.
+$stream = [System.IO.File]::OpenRead($tmp)
+try {
+  $bytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)
+} finally {
+  $stream.Dispose()
+}
+$actual = -join ($bytes | ForEach-Object { $_.ToString('x2') })
 if ($actual -ne $expected) {
   Remove-Item $tmp
   throw "Checksum mismatch for node.exe: expected $expected, got $actual"
