@@ -38,3 +38,7 @@ jobs:
     - name: Test
       run: |
         npm test
+
+    - name: Smoke test the bundled server
+      run: |
+        npm run smoke

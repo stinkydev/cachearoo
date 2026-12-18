@@ -15,12 +15,10 @@ async function run() {
   if (process.platform === 'win32') cmd = 'xcopy assets build\\assets\\ /s /e /y';
   await execute(cmd);  
 
-  // The lockfile goes along so the installers install the tested versions (npm ci).
-  for (const file of ['package.json', 'package-lock.json']) {
-    cmd = `cp ${file} build/${file}`;
-    if (process.platform === 'win32') cmd = `copy ${file} build\\${file}`;
-    await execute(cmd);
-  }
+  // config.js reads ../package.json for the version; the bundle inlines it.
+  cmd = 'cp package.json build/package.json';
+  if (process.platform === 'win32') cmd = 'copy package.json build\\package.json';
+  await execute(cmd);
 
   const noticeFiles = ['LICENSE', 'THIRD-PARTY-NOTICES.md'];
   for (const file of noticeFiles) {

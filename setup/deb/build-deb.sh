@@ -9,8 +9,8 @@ NODE_VERSION="24.24.0"  # keep in step with setup/win/make-installer.bat
 
 echo "Building Cachearoo Debian package version $VERSION"
 
-# Clean previous builds
-rm -rf "$PACKAGE_DIR/opt/cachearoo/*"
+# Clean previous builds (the files of an earlier build, not .gitkeep)
+find "$PACKAGE_DIR/opt/cachearoo" -mindepth 1 -maxdepth 1 ! -name .gitkeep -exec rm -rf {} +
 
 # Create the application structure
 mkdir -p "$PACKAGE_DIR/opt/cachearoo/app"
@@ -26,11 +26,7 @@ mkdir -p "$PACKAGE_DIR/opt/cachearoo/app"
 mv "$PACKAGE_DIR/opt/cachearoo/app_temp"/* "$PACKAGE_DIR/opt/cachearoo/app/"
 rmdir "$PACKAGE_DIR/opt/cachearoo/app_temp"
 
-# Copy the production node_modules
-cd build
-npm ci --omit=dev --silent
-cd ..
-cp -r build/node_modules "$PACKAGE_DIR/opt/cachearoo/"
+# No node_modules: build/app/app.js is the bundled server (see bundle.js)
 
 # Copy config file
 cp config-linux.json "$PACKAGE_DIR/opt/cachearoo/config.json"
